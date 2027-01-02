@@ -12,6 +12,7 @@ import {
   makeProfile,
   makeRelayHello,
   makeRoomOpen,
+  makeWrap,
   sealChange,
   signProfile,
 } from '@aleph/identity'
@@ -20,6 +21,7 @@ import {
   relayFrames,
   relayMessageBound,
   RelayParts,
+  type KeyWrap,
   type MemberRole,
   type PublicKeyHex,
   type RelayClientMessage,
@@ -37,6 +39,9 @@ export const AT = Date.parse('2026-12-26T10:00:00Z')
 export const NODE = '019b5a00-7c00-7000-8000-000000000001'
 /** The content key of epoch 0, fixed so that no secret is drawn. */
 export const EPOCH_KEY = new Uint8Array(32).fill(7)
+/** The key of `epoch` of the trip plan's room, wrapped for the person `to` by a computer of Ana's, as an epoch is sent with. */
+export const epochWrap = (epoch: number, to: PublicKeyHex = ana.key, by: Device = anaDesktop): KeyWrap =>
+  makeWrap({ room: tripPlan.key, to, kind: 'person', epoch, epochKey: new Uint8Array(32).fill(7 + epoch) }, by.seed, by.proof)
 /** How long a test waits to be sure nothing more arrives. */
 const QUIET_MS = 150
 const WAIT_MS = 5000

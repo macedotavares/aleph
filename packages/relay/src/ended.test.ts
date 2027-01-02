@@ -5,9 +5,10 @@
 // epoch is taken one at a time. Every value is invented.
 
 import { makeEpoch, makeMemberGrant, makeMemberLeave, makeMemberRemoval } from '@aleph/identity'
+import type { KeyWrap, RelayServerMessage } from '@aleph/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import { anaDesktop, bea as beaPerson, beaLaptop, caiLaptop, tripPlan } from './test-support/parties.js'
-import { followOf, AT, connect, grantOf, nextId, openOf, recordOf, startTestRelay, type Client, type TestRelay } from './test-support/relay.js'
+import { followOf, AT, connect, epochWrap, grantOf, nextId, openOf, recordOf, startTestRelay, type Client, type TestRelay } from './test-support/relay.js'
 
 const room = tripPlan.key
 let relay: TestRelay
@@ -146,10 +147,45 @@ describe('a new epoch', () => {
       id: nextId(),
       room,
       control: makeEpoch(tripPlan.seed, { epoch: n, seq: ++seq, at: AT + 10 * 60_000 }),
+      wraps: [epochWrap(n)],
     })
     expect(await ana.ask(epoch(2))).toMatchObject({ type: 'error', code: 'stale-epoch' })
     expect(await ana.ask(epoch(1))).toMatchObject({ type: 'ack', n: 3 })
     expect(await ana.ask(epoch(1))).toMatchObject({ type: 'error', code: 'stale-epoch' })
-    expect(await ana.ask(epoch(2))).toMatchObject({ type: 'ack', n: 4 })
+    expect(await ana.ask(epoch(2))).toMatchObject({ type: 'ack', n: 5 })
+  })
+
+  it('goes in with the wraps of its key or not at all, and everyone hears them in the log’s order', async () => {
+    const ana = await roomWithBea()
+    const bea = await device(beaLaptop)
+    bea.send(followOf(0, 0))
+    await bea.drain()
+    const start = (wraps: KeyWrap[]) => ({
+      type: 'put-control' as const,
+      id: nextId(),
+      room,
+      control: makeEpoch(tripPlan.seed, { epoch: 1, seq: 2, at: AT }),
+      wraps,
+    })
+    const [forAna, forBea] = [epochWrap(1), epochWrap(1, beaPerson.key)]
+    expect(await ana.ask(start([]))).toMatchObject({ type: 'error', code: 'malformed' })
+    expect(await ana.ask(start([forAna, epochWrap(2)]))).toMatchObject({ type: 'error', code: 'malformed' })
+    expect(await ana.ask(start([forAna, epochWrap(1, beaPerson.key, beaLaptop)]))).toMatchObject({ type: 'error', code: 'bad-document' })
+    expect(relay.store.controls(room, 2)).toEqual([])
+    const started = start([forAna, forBea])
+    expect(await ana.ask(started)).toMatchObject({ type: 'ack', n: 3 })
+    const heard = (messages: RelayServerMessage[]) => messages.flatMap((m) => (m.type === 'control' ? [[m.n, m.control.sig]] : []))
+    expect(heard(await ana.drain())).toEqual([
+      [4, forAna.sig],
+      [5, forBea.sig],
+    ])
+    expect(heard(await bea.drain())).toEqual([
+      [3, started.control.sig],
+      [4, forAna.sig],
+      [5, forBea.sig],
+    ])
+    // Sent again after a line that dropped before the answer, it is stored once.
+    expect(await ana.ask({ ...started, id: nextId() })).toMatchObject({ type: 'ack', n: 3 })
+    expect(relay.store.controls(room, 2)).toHaveLength(3)
   })
 })
