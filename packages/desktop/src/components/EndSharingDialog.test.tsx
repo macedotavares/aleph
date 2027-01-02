@@ -9,6 +9,7 @@ import { SHARED_NODE_STAYS, present, type NodeMember, type SharedEnding } from '
 import { ANA_PERSON } from '../../test-support/identity-bridge.js'
 import { BEA_PERSON, NODE, button, dialog, fakeSharing, node, resetSharingWindow, settle, shareTrip, show, wait } from '../../test-support/sharing-window.js'
 import { leavingByChoice } from '../hooks/useViewOnlyNotice.js'
+import { cutName } from '../lib/name-words.js'
 import { deleteGoesOn } from '../lib/shared-delete.js'
 import { currentToast, dismissToast, showToast } from '../lib/toast.js'
 import { historyStore } from '../services/history/index.js'
@@ -60,6 +61,18 @@ const press = async (name: string) => {
 }
 
 describe('the owner ends a node’s sharing from the Share window', () => {
+  it('asks its question on one line, the whole of it in the title’s tooltip', async () => {
+    const long = 'Trip plan '.repeat(50).trim()
+    const fake = fakeSharing()
+    fake.nodes = [node({ title: long, members: [ANA, BEA] })]
+    historyStore.clear()
+    await show(shareTrip)
+    await press('Stop sharing…')
+    const line = present(dialog()?.querySelector('.confirm-title-line'))
+    expect(line.textContent).toBe(`Stop sharing ${cutName(long)}?`)
+    expect(line.getAttribute('title')).toBe(line.textContent)
+  })
+
   it('stops sharing after a question that says who keeps a copy, and Undo while its toast shows takes the stop back', async () => {
     const fake = await shared(ANA_PERSON, shareTrip)
     await press('Stop sharing…')

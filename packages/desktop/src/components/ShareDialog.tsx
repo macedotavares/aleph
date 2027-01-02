@@ -131,14 +131,10 @@ export function ShareDialog({ nodeId, onClose }: { nodeId: string; onClose: () =
   }, [share.ready])
   // The window waits for its first read, so it never draws a state it then takes back.
   if (!share.ready) return null
-  const title = shareTitle(share.name)
   return (
     <ConfirmDialog
-      title={
-        <span className="confirm-title-line" title={title}>
-          {title}
-        </span>
-      }
+      title={shareTitle(share.name)}
+      oneLineTitle
       body={<ShareBody share={share} nodeId={nodeId} />}
       confirmLabel={share.waits ? 'Share' : share.owner ? 'Done' : 'Close'}
       confirmDisabled={share.waits && !share.canShare}
