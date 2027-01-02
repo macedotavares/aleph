@@ -196,6 +196,26 @@
   color: var(--accent-hover);
 }
 
+/* The dot that says something waits behind a button, at its corner: the page's
+   View button while the list has a view, and the top bar's sidebar button
+   while a request came and the sidebar is hidden (`--where`, so a button that
+   is placed by its caller keeps its place). */
+:where(.btn:has(> .button-dot)) {
+  position: relative;
+}
+
+.button-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  corner-shape: round;
+  background: var(--accent);
+  pointer-events: none;
+}
+
 /* ──────────────────────────────────────────────────────────────────────────
    Text input and select
    ────────────────────────────────────────────────────────────────────────── */
@@ -517,6 +537,12 @@
 .chip--muted {
   background: var(--surface-sunken);
   color: var(--ink-muted);
+}
+
+/* Strong tone: a count that asks to be looked at, such as Network's requests. */
+.chip--strong {
+  background: var(--accent);
+  color: var(--surface);
 }
 
 /* A tag chip draws in its tag's colour, read through `--tag-tint`, which

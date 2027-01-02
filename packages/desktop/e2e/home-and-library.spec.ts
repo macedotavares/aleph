@@ -274,12 +274,12 @@ test('an orphan shows its chip, and the filter lists only orphans', async () => 
 
     // The filter is a row of the Library's View… panel (2026-10-14).
     const button = page.locator('.section-title-wrapper .page-view-button')
-    await expect(button.locator('.page-view-button-dot')).toHaveCount(0)
+    await expect(button.locator('.button-dot')).toHaveCount(0)
     await button.click()
     const panel = page.locator('.view-panel')
     await panel.locator('.segmented-option', { hasText: 'Orphans (2)' }).click()
     await expect.poll(() => libraryRows(page)).toEqual(['Lonely', 'Ada'])
-    await expect(button.locator('.page-view-button-dot')).toHaveCount(1)
+    await expect(button.locator('.button-dot')).toHaveCount(1)
     await expect(page.locator('.hoist-title-view .view-chip')).toHaveText('Orphans')
     await panel.locator('.segmented-option', { hasText: 'All' }).click()
     await page.waitForTimeout(400)
@@ -293,7 +293,7 @@ test('an orphan shows its chip, and the filter lists only orphans', async () => 
     await page.keyboard.press('Escape')
     await page.locator('.hoist-title-view .view-chip-clear').click()
     await expect.poll(() => libraryRows(page)).toEqual(['Lonely', 'Ada', 'Dune'])
-    await expect(button.locator('.page-view-button-dot')).toHaveCount(0)
+    await expect(button.locator('.button-dot')).toHaveCount(0)
   } finally {
     await ws.close()
   }

@@ -7674,17 +7674,6 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   position: relative;
 }
 
-.page-view-button-dot {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  corner-shape: round;
-  background: var(--accent);
-}
-
 /* The continuous calendar (VZ2, docs/plans/virtualization.md; design-system
    D95): each day is its row, open, in a heading's dress. Its name at the
    heading's size, flush with the bullets of the rows under it, which sit

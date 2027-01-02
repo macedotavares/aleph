@@ -201,7 +201,7 @@ function MainTitlebar({
           title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
         >
           <Icon name={sidebarOpen ? 'panel_left_contract' : 'panel_left_expand'} size={20} />
-          {unseenRequest && <span className="titlebar-dot" aria-hidden="true" />}
+          {unseenRequest && <span className="button-dot" aria-hidden="true" />}
         </Button>
         <Button
           variant="ghost"

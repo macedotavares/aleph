@@ -298,7 +298,7 @@ test("the page title's View button opens View…, and carries a dot while a view
     await rowOf(page, FRUIT).locator('.outline-item-bullet').first().dblclick()
     const button = page.locator('.page-view-button')
     await expect(button).toHaveAttribute('aria-label', 'View, set')
-    await expect(button.locator('.page-view-button-dot')).toHaveCount(1)
+    await expect(button.locator('.button-dot')).toHaveCount(1)
     // With a view on, the button stays, with no hover.
     await page.mouse.move(5, 5)
     await expect(button).toHaveCSS('opacity', '1')
@@ -309,7 +309,7 @@ test("the page title's View button opens View…, and carries a dot while a view
     await page.keyboard.press('ControlOrMeta+[')
     await rowOf(page, CHORES).locator('.outline-item-bullet').first().dblclick()
     await expect(button).toHaveAttribute('aria-label', 'View')
-    await expect(button.locator('.page-view-button-dot')).toHaveCount(0)
+    await expect(button.locator('.button-dot')).toHaveCount(0)
     await page.mouse.move(5, 5)
     await expect(button).toHaveCSS('opacity', '0')
   } finally {
@@ -401,7 +401,7 @@ ${drawer('00000000-0000-0000-0000-000000000003')}`)
     await page.keyboard.press('Escape')
     // The view's chip under the title, and the dot.
     await expect(page.locator('.hoist-title-view .chip, .hoist-title-view [class*="view-chip"]').first()).toBeVisible()
-    await expect(button.locator('.page-view-button-dot')).toHaveCount(1)
+    await expect(button.locator('.button-dot')).toHaveCount(1)
 
     await gotoSection(page, 'Library')
     await expect(page.locator('.section-title-wrapper .page-view-button')).toHaveCount(1)

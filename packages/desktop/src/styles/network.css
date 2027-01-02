@@ -176,27 +176,6 @@
 /* How many requests wait, beside Network in the sidebar (rule 22). */
 .network-count {
   margin-left: auto;
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--surface);
-  font-size: var(--type-caption-size);
-}
-
-/* A request came while the sidebar was hidden (rule 22). */
-.titlebar-btn:has(> .titlebar-dot) {
-  position: relative;
-}
-
-.titlebar-dot {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-full);
-  corner-shape: round;
-  background: var(--accent);
 }
 
 /* The Share window's field for someone's handle, and what it offers and finds (rule 25). */

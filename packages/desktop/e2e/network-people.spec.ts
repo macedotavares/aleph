@@ -63,7 +63,7 @@ import {
   tripRow,
   typeAt,
 } from './shared-node-support.js'
-import { textInk } from './ink.js'
+import { inkIn, textInk } from './ink.js'
 import { lineEndKey } from './line-keys.js'
 import { gotoSection, launchPeer, workspaceText, type Peer, type Workspace } from './workspace.js'
 
@@ -143,6 +143,25 @@ async function levelWithShare(page: Page, entry: Locator, line: Locator, capital
       `[ink] ${theme}: By me's “${await line.innerText()}” ${off.toFixed(2)} px off Share…, heights ${(words.bottom - words.top).toFixed(2)} and ${(button.bottom - button.top).toFixed(2)}`,
     )
     expect(Math.abs(off), `the words level with Share…, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+  }
+  await setTheme(page, 'light')
+}
+
+/** The request count stands level with the sidebar's "Network": its digit against the N, from pixels, in both themes. */
+async function countLevelWithName(page: Page): Promise<void> {
+  const count = countOf(page)
+  const item = page.locator('.sidebar-item', { has: count })
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    const box = present(await count.boundingBox())
+    // Inside the chip, where its own fill is the ground the digit is read against.
+    const digit = present(await inkIn(page, { x: box.x + 2, y: box.y + 2, width: box.width - 4, height: box.height - 4 }))
+    const name = await textInk(page, item, 'N')
+    const off = (digit.top + digit.bottom) / 2 - (name.top + name.bottom) / 2
+    console.log(`[ink] ${theme}: the count ${off.toFixed(2)} px off "Network"`)
+    expect(Math.abs(off), `the count level with Network, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
   }
   await setTheme(page, 'light')
 }
@@ -315,10 +334,11 @@ test.describe('sharing with a person', () => {
 
       // Bea shares nothing yet, so no relay tells her Aleph: it reads her inbox as she opens Network, and every 30 seconds while it shows.
       await b.keyboard.press('ControlOrMeta+5')
-      await expect(b.locator('.titlebar-dot')).toHaveCount(1, { timeout: 60_000 })
+      await expect(b.locator('.main-titlebar .button-dot')).toHaveCount(1, { timeout: 60_000 })
       await b.getByRole('button', { name: /Show sidebar/ }).click()
       await expect(countOf(b)).toHaveText('1')
-      await expect(b.locator('.titlebar-dot')).toHaveCount(0)
+      await expect(b.locator('.main-titlebar .button-dot')).toHaveCount(0)
+      await countLevelWithName(b)
       await gotoSection(b, 'Network')
       await expect(group(b, 'Requests')).toContainText('Trip plan')
       await expect(group(b, 'Requests')).toContainText(`${ANA} shared it with you. You can edit it.`)
@@ -502,7 +522,7 @@ test.describe('sharing with a person', () => {
       await expect(a.getByText(`Shared with ${BEA}`)).toBeVisible({ timeout: 15_000 })
       // Bea never opens Network, and no relay has a line to her: her Aleph's wait at her instance answers as the invitation lands.
       const shared = Date.now()
-      await expect(b.locator('.titlebar-dot')).toHaveCount(1, { timeout: 10_000 })
+      await expect(b.locator('.main-titlebar .button-dot')).toHaveCount(1, { timeout: 10_000 })
       expect(Date.now() - shared, 'the dot shows within seconds').toBeLessThan(10_000)
       await b.getByRole('button', { name: /Show sidebar/ }).click()
       await expect(countOf(b)).toHaveText('1')
