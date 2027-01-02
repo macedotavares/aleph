@@ -516,7 +516,7 @@ describe('With me’s field for an invitation link', () => {
   it('is there empty, asking for a link, and Enter does nothing', () => {
     const input = field()
     expect(input.value).toBe('')
-    expect(input.placeholder).toBe('Paste an invitation link…')
+    expect(input.placeholder).toBe('Paste a link…')
     enter(input)
     expect(opened()).toBe('none')
     expect(screen.queryByText(REFUSED)).toBeNull()

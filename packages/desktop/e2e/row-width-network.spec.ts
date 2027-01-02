@@ -8,6 +8,7 @@ import { present } from '@aleph/shared'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { MAIN, ANA_TREE, BEA_TREE, TRIP, closeShare, makeIdentity, setTheme, showTrip, tripRow } from './shared-node-support.js'
+import { inkIn } from './ink.js'
 import { buttonOf, dialogOf, firstShare, group, squeezedRows, withStand } from './network-support.js'
 import { gotoSection, type Workspace } from './workspace.js'
 
@@ -34,6 +35,38 @@ async function shoot(page: Page, name: string): Promise<void> {
     await setTheme(page, theme)
     await page.waitForTimeout(300)
     await page.screenshot({ path: join(shots, `${name}-${theme}.png`) })
+  }
+  await setTheme(page, 'light')
+}
+
+/**
+ * With me's field shows its whole placeholder, in both themes: its words in the field's own font fit the room inside its
+ * padding, and their ink, ellipsis included, ends a pixel or more inside that room, which a cut one reaches.
+ */
+async function placeholderFits(page: Page, where: string): Promise<void> {
+  const field = group(page, 'With me').getByRole('textbox', { name: 'Invitation link' })
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    const box = await field.evaluate((el: HTMLInputElement) => {
+      const style = getComputedStyle(el)
+      const canvas = document.createElement('canvas').getContext('2d')
+      if (canvas === null) throw new Error('no canvas')
+      canvas.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+      canvas.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing
+      const rect = el.getBoundingClientRect()
+      const left = rect.left + el.clientLeft + parseFloat(style.paddingLeft)
+      const right = rect.left + el.clientLeft + el.clientWidth - parseFloat(style.paddingRight)
+      return { y: rect.top, height: rect.height, end: rect.right, left, right, words: canvas.measureText(el.placeholder).width }
+    })
+    // Read past the content box, almost to the field's edge, so ink that ran over it would show.
+    const ink = present(await inkIn(page, { x: box.left - 2, y: box.y + 5, width: box.end - box.left - 1, height: box.height - 10 }, 30))
+    console.log(
+      `[placeholder] ${where}, ${theme}: words ${box.words.toFixed(2)} px in a box of ${(box.right - box.left).toFixed(2)} px; ink ${(ink.left - box.left).toFixed(2)} px from its start, ${(box.right - ink.right).toFixed(2)} px before its end`,
+    )
+    expect.soft(box.words, `${where}: the placeholder fits the field`).toBeLessThanOrEqual(box.right - box.left)
+    expect.soft(box.right - ink.right, `${where}, ${theme}: the placeholder’s ink ends inside the field`).toBeGreaterThanOrEqual(1)
   }
   await setTheme(page, 'light')
 }
@@ -98,6 +131,7 @@ test('With me and By me keep each row’s width, with a long title and long name
       for (const ws of [anas, beas]) await widthOf(ws, width)
       await keepsItsWidth(a, 'By me', `By me, ${String(width)} px`)
       await keepsItsWidth(b, 'With me', `With me, ${String(width)} px`)
+      for (const page of [a, b]) await placeholderFits(page, `${String(width)} px`)
       await shoot(a, `network-by-me-${String(width)}`)
       await shoot(b, `network-with-me-${String(width)}`)
     }
