@@ -67,6 +67,7 @@ import {
   ANA_OWNS,
   rosterWith,
 } from './room-vector-parts.js'
+import { linkReleaseVectors, type LinkReleaseVector } from './link-release-vector-build.js'
 import { type LinkVector, type LinkAnswerVector, linkVectors, linkAnswerVectors, rosterVectors } from './roster-vector-build.js'
 
 // Makes the vectors of a shared node (docs/formats/shared-node.md), for the test that writes and
@@ -177,6 +178,7 @@ export interface SharedNodeVectors {
   rosters: RosterVector[]
   links: LinkVector[]
   link_answers: LinkAnswerVector[]
+  link_releases: LinkReleaseVector[]
   wraps: WrapVector[]
   joins: JoinVector[]
   answers: AnswerVector[]
@@ -599,6 +601,7 @@ export function buildSharedNodeVectors(): SharedNodeVectors {
     rosters: rosterVectors(),
     links: linkVectors(),
     link_answers: linkAnswerVectors(),
+    link_releases: linkReleaseVectors(),
     wraps: wrapVectors(),
     joins: joinVectors(),
     answers: answerVectors(),

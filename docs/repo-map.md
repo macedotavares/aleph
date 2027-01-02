@@ -9,13 +9,13 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 1381, most imported first.
+Showing 50 of 1386, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 303 files
 - `now` (function) packages/shared/src/clock.ts, 142 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 117 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 110 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 109 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 110 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 92 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 60 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 51 files
@@ -50,17 +50,17 @@ Showing 50 of 1381, most imported first.
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 22 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 21 files
+- `timeOf` (function) packages/shared/src/stamp.ts, 21 files
 - `stampOf` (function) packages/shared/src/stamp.ts, 20 files
-- `timeOf` (function) packages/shared/src/stamp.ts, 20 files
+- `RoomControl` (type) packages/shared/src/types/shared-node.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 18 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 18 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 18 files
-- `RoomControl` (type) packages/shared/src/types/shared-node.ts, 18 files
+- `PublishedBlock` (interface) packages/shared/src/types/published.ts, 18 files
 - `FormulaResult` (type) packages/shared/src/types/formula.ts, 17 files
 - `TakenOut` (interface) packages/shared/src/types/outline-edit.ts, 17 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 17 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 17 files
-- `labelOf` (function) packages/shared/src/row-text.ts, 17 files
 
 ## packages/look
 
@@ -124,33 +124,33 @@ Showing 40 of 148, most imported first.
 
 ## packages/identity
 
-Showing 25 of 233, most imported first.
+Showing 25 of 240, most imported first.
 
-- `canonicalJson` (function) packages/identity/src/canonical-json.ts, 20 files
+- `canonicalJson` (function) packages/identity/src/canonical-json.ts, 22 files
 - `publicKeyOf` (function) packages/identity/src/keys.ts, 14 files
 - `signAs` (function) packages/identity/src/statements.ts, 14 files
+- `digestOf` (function) packages/identity/src/shapes.ts, 12 files
 - `isPublicKey` (function) packages/identity/src/shapes.ts, 12 files
-- `digestOf` (function) packages/identity/src/shapes.ts, 10 files
 - `signingBytes` (function) packages/identity/src/shapes.ts, 10 files
 - `checkSignedProfile` (function) packages/identity/src/profile.ts, 9 files
 - `isRecord` (function) packages/identity/src/shapes.ts, 9 files
+- `sealWith` (function) packages/identity/src/box.ts, 8 files
 - `checkSigned` (function) packages/identity/src/statements.ts, 7 files
+- `keys` (const) packages/identity/src/vector-parties.ts, 7 files
 - `laterProfile` (function) packages/identity/src/profile.ts, 7 files
+- `seeds` (const) packages/identity/src/vector-parties.ts, 7 files
 - `signBytes` (function) packages/identity/src/keys.ts, 7 files
-- `keys` (const) packages/identity/src/vector-parties.ts, 6 files
+- `NONCE_BYTES` (const) packages/identity/src/box.ts, 6 files
+- `at` (const) packages/identity/src/vector-parties.ts, 6 files
 - `makeMemberGrant` (function) packages/identity/src/shared-node.ts, 6 files
 - `roleOf` (function) packages/identity/src/roster.ts, 6 files
-- `sealWith` (function) packages/identity/src/box.ts, 6 files
-- `seeds` (const) packages/identity/src/vector-parties.ts, 6 files
 - `verifyStatement` (function) packages/identity/src/statements.ts, 6 files
-- `NONCE_BYTES` (const) packages/identity/src/box.ts, 5 files
 - `PartyName` (type) packages/identity/src/vector-parties.ts, 5 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
-- `at` (const) packages/identity/src/vector-parties.ts, 5 files
 - `checkControl` (function) packages/identity/src/shared-node.ts, 5 files
 - `makeProfile` (function) packages/identity/src/profile.ts, 5 files
-- `removalOf` (const) packages/identity/src/vector-parties.ts, 5 files
-- `signProfile` (function) packages/identity/src/profile.ts, 5 files
+- `openWith` (function) packages/identity/src/box.ts, 5 files
+- `publishedBlock` (function) packages/identity/src/signed-block.ts, 5 files
 
 ## packages/api
 
@@ -219,7 +219,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2758, most imported first.
+Showing 60 of 2776, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 210 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 200 files
@@ -228,6 +228,7 @@ Showing 60 of 2758, most imported first.
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
+- `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 18 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 18 files
 - `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 18 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 17 files
@@ -235,7 +236,6 @@ Showing 60 of 2758, most imported first.
 - `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 16 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 16 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
-- `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 15 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
 - `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 14 files

@@ -11,7 +11,7 @@
 // nothing is said while it can't be read.
 
 import { makeNodeAudience, nextTurn, type AudienceInput } from '@aleph/identity'
-import type { NodeAudienceDoc, Roster } from '@aleph/shared'
+import type { NodeAudienceDoc, PublishedBlock, PublishingResult, Roster } from '@aleph/shared'
 import { say, signedNext } from './network.js'
 import type { LiveNode } from './node.js'
 
@@ -21,6 +21,8 @@ export interface PublicNodes {
   on: (node: string) => string | null | undefined
   /** The same, once the instances this person uses were read again. `said` is the one the log names. Undefined where one can't be read, or `said` is none this computer knows. */
   read: (node: string, said: string | null) => Promise<string | null | undefined>
+  /** The blocks a release of `node` made now holds, the node's first: what its link for viewing opens (`link-release.ts`). */
+  release: (node: string) => Promise<PublishingResult<PublishedBlock[]>>
 }
 
 /** How long after an instance couldn't be read a node asks again. */

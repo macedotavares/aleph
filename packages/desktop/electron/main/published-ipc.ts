@@ -9,7 +9,7 @@
 // answers `on: false` and every other channel `off`, and nothing else is made.
 
 import { join } from 'node:path'
-import { DEFAULT_INSTANCE, now, type PublishedView, type PublishingResult, type ResignChoice } from '@aleph/shared'
+import { DEFAULT_INSTANCE, now, type PublishedBlock, type PublishedView, type PublishingResult, type ResignChoice } from '@aleph/shared'
 import { identityOn } from './identity/gate.js'
 import type { IdentityService } from './identity/service.js'
 import { asWindow, onChangeSet } from './ipc/graph-changed.js'
@@ -121,12 +121,14 @@ function makeService(options: PublishedStart, identity: IdentityService): Publis
 }
 
 /**
- * This person's public nodes, for the sharing service, which tells the people in a shared one (`sharing/audience.ts`).
+ * This person's public nodes, for the sharing service, which tells the people in a shared one (`sharing/audience.ts`),
+ * and what a release of a node holds, for a link that lets people view (`sharing/link-release.ts`).
  * The service is made once the identity is read, so until then there are no notes to read.
  */
 export const publicNodes = {
   on: (node: string): string | null | undefined => running?.made?.publicOn(node),
   read: (node: string, said: string | null): Promise<string | null | undefined> => running?.made?.publicNow(node, said) ?? Promise.resolve(undefined),
+  release: (node: string): Promise<PublishingResult<PublishedBlock[]>> => running?.made?.release(node) ?? Promise.resolve(OFF),
 }
 
 /** Registers the publishing channels, and with publishing on makes the service once the identity service is made. */

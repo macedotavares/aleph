@@ -50,7 +50,7 @@ export interface SharingDeps {
    * person holds a handle there, by which others can share with them.
    */
   people: { dir: string; home: () => string; held: () => boolean; fetch: typeof fetch }
-  /** This person's public nodes, which the people in a shared one are told of (`audience.ts`); absent in a test that needs none. */
+  /** This person's public nodes, which the people in a shared one are told of (`audience.ts`), and what a release of a node holds (`link-release.ts`); absent in a test that needs none. */
   publicNodes?: PublicNodes
   /** Where a note goes: the console's warning, unless a test takes it. */
   log?: (line: string) => void

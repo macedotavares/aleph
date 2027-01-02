@@ -1331,6 +1331,18 @@ start on either finishes what a stop left:
 3. **The link edits, and no answer holds the key of the room's epoch.** One is signed for
    the log, once the relay took the epoch.
 4. **The instance's answer isn't the one that holds.** It is sent.
+5. **The link views, and no answer opens a release, or the instance lacks its bytes.** A
+   release is made from the blocks a public one would hold now, and sent with its answer. The
+   answer is said in the log once the instance has taken both, so an answer there is one whose
+   bytes the instance was given. A computer that stopped in between finds the answer here at
+   its next start, and says it in the log.
+
+A reset of a link that views sends the release the old link opened, sealed again under a new
+key. That write ends the old link and opens the new one, and nothing that changed in the node
+since is released. A new release is made only where the instance no longer serves the old one.
+
+A release has to fit one request with the third that base64 adds. Aleph reads `request_bytes`
+first, and sends nothing that is longer: the link then opens nothing.
 
 No answer reaches the instance before the relay took its audience. When the instance
 answers `stale` at the same turn and audience, the answer is signed again above its `seq`.

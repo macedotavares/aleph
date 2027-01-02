@@ -117,7 +117,7 @@ export interface Actor {
    */
   inboxDelete(input: { domain: string; person: PublicKeyHex; from: PublicKeyHex; room: PublicKeyHex; sentAt: string; at: number }): Promise<InboxDeleteRequest>
   /** This device's write of what the link of its person's node opens, for the instance at `domain` (docs/formats/instance-api.md, The links). */
-  keepLink(input: { domain: string; open: RoomOpen; answer: LinkAnswer }): Promise<LinkKeep>
+  keepLink(input: { domain: string; open: RoomOpen; answer: LinkAnswer; sealed?: Uint8Array }): Promise<LinkKeep>
   /** The person's profile card, null before they gave a name. */
   card(): SignedProfile | null
   /** Signs a card with `name` and keeps it as the person's. Throws for a name the card's rules refuse. */

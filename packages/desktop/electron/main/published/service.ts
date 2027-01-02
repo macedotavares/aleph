@@ -16,6 +16,7 @@ import {
   type InstanceLook,
   type PublicKeyHex,
   type PublishAccount,
+  type PublishedBlock,
   type PublishedList,
   type PublishedView,
   type PublishFailure,
@@ -37,6 +38,7 @@ import { Accounts } from './accounts.js'
 import { defaultInstance, domainOf } from './config.js'
 import { publishPlan, unpublishPlan } from './dialog.js'
 import { publishedList } from './list.js'
+import { readNode } from './plan.js'
 import { resign, resignPlan, type Resigner } from './resign.js'
 import { send, unpublish, type Call, type Sender } from './send.js'
 import { holdsPublished, readRoot, readRoots, takedownOf } from './store.js'
@@ -295,6 +297,27 @@ export class PublishedService {
     if (said !== null && !this.usedBy(at, person).includes(said)) return undefined
     const read = await at.keeper.reconcile()
     return read.ok && !at.retired.signal.aborted ? this.publicOn(root) : undefined
+  }
+
+  /**
+   * The blocks a release of `root` holds, its own first, as a publish now would sign them: what the node's link for
+   * viewing opens (`../sharing/link-release.ts`). It asks no instance, and writes nothing.
+   */
+  async release(root: string): Promise<PublishingResult<PublishedBlock[]>> {
+    const ground = this.ground()
+    if (!ground.ok) return ground
+    const { at, person } = ground.value
+    return this.inWorkspace(at, async () => {
+      const owner = { domain: this.domainFor(at, root), author: person }
+      const watch = at.keeper.watch()
+      try {
+        const isPublished = (id: string): boolean => holdsPublished(at.db, owner, id)
+        const read = await readNode(this.o.getCtx, root, { author: person, isPublished, publishedAt: this.o.clock(), touched: watch.touched })
+        return read.ok ? { ok: true, value: read.value.bodies } : read
+      } finally {
+        watch.stop()
+      }
+    })
   }
 
   /** `published:resign-plan` (4.9): a reconcile, then what `device` published on every instance the person uses, sorted against the notes. */

@@ -4,8 +4,22 @@
 // and the part after the `#`. Every name and row is invented.
 
 import { Buffer } from 'node:buffer'
-import { isRoomOf, linkKeysOf, linkPartOf, makeLinkJoin, makeNodeAudience, makeRoomOpen, nodeLinkOf, openLinkBox, rosterOf } from '@aleph/identity'
-import { instanceClient } from '@aleph/shared/instance-api'
+import {
+  canonicalJson,
+  packLinkRelease,
+  publishedBlock,
+  sealLinkRelease,
+  isRoomOf,
+  linkKeysOf,
+  linkPartOf,
+  makeLinkJoin,
+  makeNodeAudience,
+  makeRoomOpen,
+  nodeLinkOf,
+  openLinkBox,
+  rosterOf,
+} from '@aleph/identity'
+import { INSTANCE_ROUTES, instanceClient } from '@aleph/shared/instance-api'
 import { parseLinkPart, type LinkAnswer, type LinkJoin } from '@aleph/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { claimOf } from './test-support/documents.js'
@@ -114,6 +128,27 @@ describe('one link for a node’s whole life', () => {
     await setLink({ release, key: releaseKey }, release)
     const seen = await visit()
     expect(seen === 'closed' ? 0 : seen.rows?.length).toBe(rows)
+  })
+
+  it('has a release no public route takes, whole or a block at a time', async () => {
+    const block = publishedBlock({ id: NODE_ID, author: ana.key, content: 'Book shops', createdAt: day(11), updatedAt: day(11), publishedAt: day(11) })
+    const release = { v: 1, number: 1, released_at: block.published_at, blocks: [block] }
+    const packed = await packLinkRelease(release, [canonicalJson(block)])
+    const made = sealLinkRelease(packed)
+    await setLink({ release: made.sealed, key: made.key }, made.sealed)
+    const sealed = Buffer.from(made.sealed).toString('base64')
+    const bodies = [release, block, { block }, { publish: [block] }, { publish: [{ block }] }, { publish: release.blocks, releases: [release] }, { sealed }]
+    const writes = Object.entries(INSTANCE_ROUTES).filter(([name, route]) => 'body' in route && name !== 'keepLink')
+    expect(writes.map(([name]) => name)).toContain('writeBlocks')
+    const names: Record<string, string> = { person: ana.key, author: ana.key, from: cai.key, name: 'ana', id: NODE_ID, node: NODE_ID }
+    for (const [name, { method, path }] of writes) {
+      const address = path.replace(/\{(\w+)\}/g, (_all, part: string) => names[part] ?? bookshops.key)
+      for (const body of bodies) {
+        const answer = await fetch(`${instance.origin}${address}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        expect(answer.status, `${name} took ${Object.keys(body).join(', ')}`).toBeGreaterThanOrEqual(400)
+      }
+    }
+    expect(await client().readBlock({ params: { author: ana.key, id: NODE_ID } })).toMatchObject({ ok: false, code: 'not-found' })
   })
 
   it('never sent the instance the link’s secret', () => {

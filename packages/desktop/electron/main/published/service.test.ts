@@ -6,7 +6,7 @@
 import { rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { generateKeyBetween, monthBlockId, yearBlockId, type ChangeSet } from '@aleph/shared'
+import { ROOT_BLOCK_ID, generateKeyBetween, monthBlockId, yearBlockId, type ChangeSet } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { BOOKS, DAY, HOME, LIST, READING_LIST, withWorkspace } from '../../../test-support/reading-list.js'
 import { startScratchInstance, type ScratchInstance } from '../../../test-support/scratch-instance.js'
@@ -184,6 +184,22 @@ describe('the publishing service', () => {
         expect(await w.service.unpublishPlan(root)).toMatchObject({ ok: true, value: { title } })
         expect(await w.service.unpublish(root, WINDOW)).toMatchObject({ ok: true })
       }
+    })
+  })
+
+  it('gives what a release of a node holds, for its link, and sends and keeps nothing', async () => {
+    await inWorld(async (w) => {
+      await claimed(w)
+      const sent = w.writes.length
+      const read = await w.service.release(LIST)
+      if (!read.ok) throw new Error(`no release: ${read.reason}`)
+      const ids = read.value.map(({ id }) => id)
+      expect(ids[0]).toBe(LIST)
+      expect(new Set(read.value.flatMap(({ children }) => children ?? []))).toEqual(new Set(ids.slice(1)))
+      expect(w.writes).toHaveLength(sent)
+      expect(w.service.publicOn(LIST)).toBeNull()
+      expect(await w.service.send(LIST, WINDOW)).toMatchObject({ ok: true, value: { sent: ids.length } })
+      expect(await w.service.release(ROOT_BLOCK_ID)).toEqual({ ok: false, reason: 'not-publishable' })
     })
   })
 

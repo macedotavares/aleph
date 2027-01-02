@@ -15,6 +15,7 @@ import type {
 } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { boxKeyOf, boxSeedOf } from './box.js'
+import { openLinkRelease } from './link-release.js'
 import { checkInboxInvitation, openInboxInvitation } from './inbox.js'
 import { openChange } from './sealed-change.js'
 import { checkControl, checkJoinAnswer, checkJoinRequest, checkOwnerWrap, checkRelayHello, joinAnswerCard, openKeyWrap, openOwnerWrap } from './shared-node.js'
@@ -57,6 +58,7 @@ describe('the committed shared-node vectors', () => {
       committed.rosters,
       committed.links,
       committed.link_answers,
+      committed.link_releases,
       committed.wraps,
       committed.joins,
       committed.answers,
@@ -65,7 +67,7 @@ describe('the committed shared-node vectors', () => {
       committed.owner_wraps,
       committed.invitations,
     ]
-    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 40, 41, 2, 6, 5, 9, 6, 12, 5, 10, 25])
+    expect([committed.conversions.length, ...groups.map((group) => group.length)]).toEqual([8, 40, 41, 2, 6, 12, 5, 9, 6, 12, 5, 10, 25])
     const names = groups.flat().map((vector) => vector.name)
     expect(new Set(names).size).toBe(names.length)
   })
@@ -177,6 +179,15 @@ describe('each case, against this code', () => {
     )
     // A box of one kind opens under no other key of the link's.
     expect(openLinkBox((keys ?? { live: bytesOf(''), release: bytesOf('') })[answer.opens === 'live' ? 'release' : 'live'], answer.box)).toBeNull()
+  })
+
+  it.each(committed.link_releases.map((vector) => [vector.name, vector] as const))('opens the release of a link, %s', async (_name, vector) => {
+    const { open, answer, sealed } = vector
+    const part = parseLinkPart(committed.links[0]?.part ?? '')
+    const under = part === null ? bytesOf('') : linkKeysOf(part.secret, open.issuer).release
+    const check = await openLinkRelease({ open, answer, sealed: new Uint8Array(Buffer.from(sealed, 'base64')), under })
+    expect(verdict(check)).toBe(vector.expect)
+    expect(check.ok ? check.release.blocks.map(({ content }) => content) : undefined).toEqual(vector.blocks)
   })
 
   it.each(committed.wraps.map((vector) => [vector.name, vector] as const))('opens the wrap %s', (_name, vector) => {

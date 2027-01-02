@@ -4555,6 +4555,421 @@
       "expect": null
     }
   ],
+  "link_releases": [
+    {
+      "name": "release-opens",
+      "says": "The node with its two rows.",
+      "open": {
+        "v": 1,
+        "purpose": "room-open",
+        "seq": 0,
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+      },
+      "answer": {
+        "v": 1,
+        "purpose": "link-answer",
+        "seq": 4,
+        "turn": 1,
+        "audience": "c297e08ee14bcde36ec8bdea4b819de00f5290f223820785b209823576e8e595",
+        "opens": "release",
+        "link": {
+          "number": 1,
+          "public": "58603958877d3eb3b4aebbd13f065a694a8d8d14ad18b81c9d60641a0a76f6c9"
+        },
+        "release": 1,
+        "digest": "2802a9aea18248bbcab54f21e9d30fb09cc55a583d8b62de52fed569049bff4c",
+        "box": "dAYofCuYUf/xxrShLPk3i1PbHbd9EdorESi5wP5uCO1fXRYnKM/QUa0bKDV97pcC3nf8J0RZ7IFgmuU1",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "5f1829795a9d192ad6685621e717a272462629e357a1476f9c4865106f397713f2925cc566c0c0c7c2e5de6884c47d171eb63e9849a570d1a0c05308318d410f"
+      },
+      "sealed": "9EpjB+ViMP2cwd3Fj2iQt8rDqd7pjqycqfgItTVKAJ9XDioJIPbS6YlXzZA7DqrAhs8AeNJlv4kxxvefIK1fXUyuLpR635/okerC91tJeHp98afbmbUDNdyhAddgNu+JlGEBmL4+cTux8GFv7JQQ5kBP4z8LowDRSjPniH4Dy/Nem8rF9U0e0PALdY3ScZmxJnPKgLsfnAoo7uuGV6kH0B56JG7wqlPw+3nWTjvPsbrrQfwg5LvFVo49PLZ8apchbctSmhXkUncPBQifgyWpCTLNMtj8xXW9Nkw6N2pJ1tehwdPekbTAtXpvbWIS+Gd0jW3eElkzBVa7igZ0gEnYBfdGy4+5z/AmZS7zk2/hfTyPolvMHP7kIIDpApyKvvQjTBdlKXRD56PUWE6hMJgOAZb3M33No+C/qqSCqBFmxSz751m/qQEyg71/fO6tWVmj15KqiDlqzoH333uOEoW5E2nPa0bnxRN5OyZLjIO80btoCPap3VsGK6ZJc1o2/hECTvUDL5qRQ0c6KXlly4IGe+yKtXbk7N6gUNxQ/+RdINKQPeSEF5FNJ4NXQ7muCu/KYVGY4vB8NSpcPHXSXEH9iuhSC5Q041HScqKCRXvu4TuBCgDMBx2pW0Y5HBM777u4PXkneGR095/ES4V6gyzzTjrScM78l0lxofayeSufO2jFkZC+1jdxJdvvh5xQEdFYNznz9luc7scJv7qGTBY020yUVFC+5BgonMPees2Dd6TBWah8iv+q65LxOXEjvvcjBbzVb68EYROGYxjGADnGY0lOS49LjU12ZygeHOm+dDHRsPnPQ4sbb3mbhj359EL1e4eTLD6uEoxKcqrQC0ojl6NrMELg+bqR37xuvW5MyGLqizWM+qFHyNTSV//53HlcV+3WygT7iZBo+4X0oV2tJDYyDIaJOgymDNglCMT9tvETOVaO9/osBoQOQNTJuYL4op8dIhH54tSM+ns4zkYqmftllpW0Gt4xT5pGmMvZPQM7SkuAjs5IYs1Crg0/33VvijI/bQvmhkigt1nXQC7VFR4YEdB6hF/YJBt6hzn/jAoVybEh6iuFDFhOsE1kVrwbK7unM47t3YwAYxGpbwrR4taMPy9IfxuhzfFaDvQ0f74sl//jNbMcPZ2kTGr7ApNA2oaKGB1d2rECpEfdKKunRBLqQN7d1P61fGdMAjzo9QUSLdgSvDcPnSprWn9fdrpG65I4qjvtvAGIsf3SAqgewfbljT4QhsewtXX8q6g3vrbPAAxndPeiNU45Z//16f4Qz9Td+DZtJvZsV5CSnRxzpp4O2sK2ut5Vf53gERiPgf/K9w4GjnD0HoZ/IjH2vfhRWeOk0MpI+d0oBRkXCSqxnw==",
+      "expect": "ok",
+      "blocks": [
+        "Book shops",
+        "The shelf by the door",
+        "Maps of the harbour"
+      ]
+    },
+    {
+      "name": "release-with-an-older-block",
+      "says": "The same release with a block of an older one: its bytes are not those the answer names.",
+      "open": {
+        "v": 1,
+        "purpose": "room-open",
+        "seq": 0,
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+      },
+      "answer": {
+        "v": 1,
+        "purpose": "link-answer",
+        "seq": 4,
+        "turn": 1,
+        "audience": "c297e08ee14bcde36ec8bdea4b819de00f5290f223820785b209823576e8e595",
+        "opens": "release",
+        "link": {
+          "number": 1,
+          "public": "58603958877d3eb3b4aebbd13f065a694a8d8d14ad18b81c9d60641a0a76f6c9"
+        },
+        "release": 1,
+        "digest": "2802a9aea18248bbcab54f21e9d30fb09cc55a583d8b62de52fed569049bff4c",
+        "box": "dAYofCuYUf/xxrShLPk3i1PbHbd9EdorESi5wP5uCO1fXRYnKM/QUa0bKDV97pcC3nf8J0RZ7IFgmuU1",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "5f1829795a9d192ad6685621e717a272462629e357a1476f9c4865106f397713f2925cc566c0c0c7c2e5de6884c47d171eb63e9849a570d1a0c05308318d410f"
+      },
+      "sealed": "9EpjB+ViMP2cwd3Fj2iQt8rDqd7pjqyAqeQItTVKAJ9XDioJIPbS6YlXzZA7DqrAhs8AeNJlv4kxxvefIK1fXUyuLpR635/okerC91tJeHp98afbmbUDNdyhAddgNu+JlGEBmL4+cTux8GFv7JQQ5kBP4z8LowDRSjPniH4Dy/Nem8rF9U0e0PALdY3ScZmxJnPKgLsfnAoo7uuGV6kH0B56JG7wqlPw+3nWTjvPsbrrQfwg5LvFVo49PLZ8apchbctSmhXkUncPBQifgyWpCTLNMtj8xXW9Nkw6N2pJ1tehwdPekbTAtXpvbWIS+Gd0jW3eElkzBVa7igZ0gEnYBfdGy4+5z/AmZS7zk2/hfTyPolvMHP7kIIDpApyKvvQjTBdlKXRD56PUWE6hMJgOAZb3M33No+C/qqSCqBFmxSz751m/qQEyg71/fO6tWVmj15KqiDlqzoH333uOEoW5E2nPa0bnxRN5OyZLjIO80btoCPap3VsGK6ZJc1o2/hECTvUDL5qRQ0c6KXlly4IGe+yKtXbk7N6gUNxQ/+RdINKQPeSEF5FNJ4NXQ7muCu/KYVGY4vB8NSpcPHXSXEH9iuhSC5Q041HScqKCRXvu4TuBCgDMBx2pW0Y5HBM777u4PXkneGR095/ES4V6gyzzTjrScM78l0lxofayeSufO2jFkZC+1jdxJdvvh5xQEdFYNznz9luc7scJv7qGTBY020yUVFC+5BgonMPees2Dd6TBWah8iv+q65LxOXEjvvcjBbzVb68EYROGYxjGADnGY0lOS49LjU12ZygeHOm+dDHRsPnPQ4sbb3mbhj359EL1e4eTLD6uEoxKcqrQC0ojl6NrMELg+bqR37xuvW5MyGLqizWM+qFHyNTSV//53HlcV+3WygT7iZBo+4X0oV2tJDYyDIaJOgymDNglCMT9tvETOVaO9/osBoQOQNTJuYL4op8dIhH54tSM+ns4zkYqmftllpW0Gt4xT5pGmMvZPQM7SkuAjs5IYs1Crg0/33VvijI/bQvmhk+toRvQVC6VVkkJQZk5k0jZGg5rwVy8yhgd3a4g6jCaCj5SskAAV7YRK9G/L5zem4IYKEW6bErVtd2PJn4ZLga7mfFaE+48f74xgv/jNa4cPZ2kTGqqAIFcmcTdVlNE3LsLqWvUOe3CB1T4SMrC1f6uY2EqHj7lkQQYJ9h4pCsdsngjGX5KdoRT+tRd6X3/tBWXsP3JHa543fTo6T8ajMfarWnuh6ghrb2wFh90XLbiPkl2P6ur6bZEj5PO7j9sGOR9EfXR2w57soEP2tmpvLhJfZCEEBKFgZXS6xwqjmbnFa34Z7UGA7T+WcmSV5VdCeN5+45//yEhffqAV2s=",
+      "expect": "wrong-digest"
+    },
+    {
+      "name": "release-under-a-live-key",
+      "says": "The answer’s box is sealed as a live key’s is.",
+      "open": {
+        "v": 1,
+        "purpose": "room-open",
+        "seq": 0,
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+      },
+      "answer": {
+        "v": 1,
+        "purpose": "link-answer",
+        "seq": 4,
+        "turn": 1,
+        "audience": "c297e08ee14bcde36ec8bdea4b819de00f5290f223820785b209823576e8e595",
+        "opens": "release",
+        "link": {
+          "number": 1,
+          "public": "58603958877d3eb3b4aebbd13f065a694a8d8d14ad18b81c9d60641a0a76f6c9"
+        },
+        "release": 1,
+        "digest": "2802a9aea18248bbcab54f21e9d30fb09cc55a583d8b62de52fed569049bff4c",
+        "box": "TSgOW5QcnZchyT2hHYDXPUYo/LP7CTM2U/e3Oz4OqoFnxbRq2/tou1/6+bMqLyXBXFCY9VHIAxdiIUH3",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "5f1829795a9d192ad6685621e717a272462629e357a1476f9c4865106f397713f2925cc566c0c0c7c2e5de6884c47d171eb63e9849a570d1a0c05308318d410f"
+      },
+      "sealed": "9EpjB+ViMP2cwd3Fj2iQt8rDqd7pjqycqfgItTVKAJ9XDioJIPbS6YlXzZA7DqrAhs8AeNJlv4kxxvefIK1fXUyuLpR635/okerC91tJeHp98afbmbUDNdyhAddgNu+JlGEBmL4+cTux8GFv7JQQ5kBP4z8LowDRSjPniH4Dy/Nem8rF9U0e0PALdY3ScZmxJnPKgLsfnAoo7uuGV6kH0B56JG7wqlPw+3nWTjvPsbrrQfwg5LvFVo49PLZ8apchbctSmhXkUncPBQifgyWpCTLNMtj8xXW9Nkw6N2pJ1tehwdPekbTAtXpvbWIS+Gd0jW3eElkzBVa7igZ0gEnYBfdGy4+5z/AmZS7zk2/hfTyPolvMHP7kIIDpApyKvvQjTBdlKXRD56PUWE6hMJgOAZb3M33No+C/qqSCqBFmxSz751m/qQEyg71/fO6tWVmj15KqiDlqzoH333uOEoW5E2nPa0bnxRN5OyZLjIO80btoCPap3VsGK6ZJc1o2/hECTvUDL5qRQ0c6KXlly4IGe+yKtXbk7N6gUNxQ/+RdINKQPeSEF5FNJ4NXQ7muCu/KYVGY4vB8NSpcPHXSXEH9iuhSC5Q041HScqKCRXvu4TuBCgDMBx2pW0Y5HBM777u4PXkneGR095/ES4V6gyzzTjrScM78l0lxofayeSufO2jFkZC+1jdxJdvvh5xQEdFYNznz9luc7scJv7qGTBY020yUVFC+5BgonMPees2Dd6TBWah8iv+q65LxOXEjvvcjBbzVb68EYROGYxjGADnGY0lOS49LjU12ZygeHOm+dDHRsPnPQ4sbb3mbhj359EL1e4eTLD6uEoxKcqrQC0ojl6NrMELg+bqR37xuvW5MyGLqizWM+qFHyNTSV//53HlcV+3WygT7iZBo+4X0oV2tJDYyDIaJOgymDNglCMT9tvETOVaO9/osBoQOQNTJuYL4op8dIhH54tSM+ns4zkYqmftllpW0Gt4xT5pGmMvZPQM7SkuAjs5IYs1Crg0/33VvijI/bQvmhkigt1nXQC7VFR4YEdB6hF/YJBt6hzn/jAoVybEh6iuFDFhOsE1kVrwbK7unM47t3YwAYxGpbwrR4taMPy9IfxuhzfFaDvQ0f74sl//jNbMcPZ2kTGr7ApNA2oaKGB1d2rECpEfdKKunRBLqQN7d1P61fGdMAjzo9QUSLdgSvDcPnSprWn9fdrpG65I4qjvtvAGIsf3SAqgewfbljT4QhsewtXX8q6g3vrbPAAxndPeiNU45Z//16f4Qz9Td+DZtJvZsV5CSnRxzpp4O2sK2ut5Vf53gERiPgf/K9w4GjnD0HoZ/IjH2vfhRWeOk0MpI+d0oBRkXCSqxnw==",
+      "expect": "wrong-key"
+    },
+    {
+      "name": "release-of-another-key",
+      "says": "The box holds the key of another release.",
+      "open": {
+        "v": 1,
+        "purpose": "room-open",
+        "seq": 0,
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+      },
+      "answer": {
+        "v": 1,
+        "purpose": "link-answer",
+        "seq": 4,
+        "turn": 1,
+        "audience": "c297e08ee14bcde36ec8bdea4b819de00f5290f223820785b209823576e8e595",
+        "opens": "release",
+        "link": {
+          "number": 1,
+          "public": "58603958877d3eb3b4aebbd13f065a694a8d8d14ad18b81c9d60641a0a76f6c9"
+        },
+        "release": 1,
+        "digest": "2802a9aea18248bbcab54f21e9d30fb09cc55a583d8b62de52fed569049bff4c",
+        "box": "dAYofCuYUf/xxrShNojdFUcI6sLaNGc4AxQcB1qc29qJ0ABhmSHj5+LRbQF1xhiwU1ZetilVWrRIP8FF",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "5f1829795a9d192ad6685621e717a272462629e357a1476f9c4865106f397713f2925cc566c0c0c7c2e5de6884c47d171eb63e9849a570d1a0c05308318d410f"
+      },
+      "sealed": "9EpjB+ViMP2cwd3Fj2iQt8rDqd7pjqycqfgItTVKAJ9XDioJIPbS6YlXzZA7DqrAhs8AeNJlv4kxxvefIK1fXUyuLpR635/okerC91tJeHp98afbmbUDNdyhAddgNu+JlGEBmL4+cTux8GFv7JQQ5kBP4z8LowDRSjPniH4Dy/Nem8rF9U0e0PALdY3ScZmxJnPKgLsfnAoo7uuGV6kH0B56JG7wqlPw+3nWTjvPsbrrQfwg5LvFVo49PLZ8apchbctSmhXkUncPBQifgyWpCTLNMtj8xXW9Nkw6N2pJ1tehwdPekbTAtXpvbWIS+Gd0jW3eElkzBVa7igZ0gEnYBfdGy4+5z/AmZS7zk2/hfTyPolvMHP7kIIDpApyKvvQjTBdlKXRD56PUWE6hMJgOAZb3M33No+C/qqSCqBFmxSz751m/qQEyg71/fO6tWVmj15KqiDlqzoH333uOEoW5E2nPa0bnxRN5OyZLjIO80btoCPap3VsGK6ZJc1o2/hECTvUDL5qRQ0c6KXlly4IGe+yKtXbk7N6gUNxQ/+RdINKQPeSEF5FNJ4NXQ7muCu/KYVGY4vB8NSpcPHXSXEH9iuhSC5Q041HScqKCRXvu4TuBCgDMBx2pW0Y5HBM777u4PXkneGR095/ES4V6gyzzTjrScM78l0lxofayeSufO2jFkZC+1jdxJdvvh5xQEdFYNznz9luc7scJv7qGTBY020yUVFC+5BgonMPees2Dd6TBWah8iv+q65LxOXEjvvcjBbzVb68EYROGYxjGADnGY0lOS49LjU12ZygeHOm+dDHRsPnPQ4sbb3mbhj359EL1e4eTLD6uEoxKcqrQC0ojl6NrMELg+bqR37xuvW5MyGLqizWM+qFHyNTSV//53HlcV+3WygT7iZBo+4X0oV2tJDYyDIaJOgymDNglCMT9tvETOVaO9/osBoQOQNTJuYL4op8dIhH54tSM+ns4zkYqmftllpW0Gt4xT5pGmMvZPQM7SkuAjs5IYs1Crg0/33VvijI/bQvmhkigt1nXQC7VFR4YEdB6hF/YJBt6hzn/jAoVybEh6iuFDFhOsE1kVrwbK7unM47t3YwAYxGpbwrR4taMPy9IfxuhzfFaDvQ0f74sl//jNbMcPZ2kTGr7ApNA2oaKGB1d2rECpEfdKKunRBLqQN7d1P61fGdMAjzo9QUSLdgSvDcPnSprWn9fdrpG65I4qjvtvAGIsf3SAqgewfbljT4QhsewtXX8q6g3vrbPAAxndPeiNU45Z//16f4Qz9Td+DZtJvZsV5CSnRxzpp4O2sK2ut5Vf53gERiPgf/K9w4GjnD0HoZ/IjH2vfhRWeOk0MpI+d0oBRkXCSqxnw==",
+      "expect": "wrong-key"
+    },
+    {
+      "name": "release-of-no-json",
+      "says": "The bytes hold text that is no JSON.",
+      "open": {
+        "v": 1,
+        "purpose": "room-open",
+        "seq": 0,
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+      },
+      "answer": {
+        "v": 1,
+        "purpose": "link-answer",
+        "seq": 4,
+        "turn": 1,
+        "audience": "c297e08ee14bcde36ec8bdea4b819de00f5290f223820785b209823576e8e595",
+        "opens": "release",
+        "link": {
+          "number": 1,
+          "public": "58603958877d3eb3b4aebbd13f065a694a8d8d14ad18b81c9d60641a0a76f6c9"
+        },
+        "release": 1,
+        "digest": "8e2bb3157207ae6ebc1220cb750798069026dcb39c56c9d0a71817b9d86c8d0d",
+        "box": "dAYofCuYUf/xxrShLPk3i1PbHbd9EdorESi5wP5uCO1fXRYnKM/QUa0bKDV97pcC3nf8J0RZ7IFgmuU1",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "cf0243b3d753a6f85bd91523c73715a48cc71a61dcc6965d1da6371ab686035dabf04b1117e83963de54fb57e614004d50119bbd5153ffd117b506cbaba9ae0a"
+      },
+      "sealed": "9EpjB+ViMP2cwd3Fj2iQt8rDqd7pjqxbqj8LjHhHB9BHDTZbaZNnWnAoufhUNzaUGsNnDDlqjMx8+tJRng==",
+      "expect": "malformed"
+    },
+    {
+      "name": "release-of-no-blocks",
+      "says": "A release with no block.",
+      "open": {
+        "v": 1,
+        "purpose": "room-open",
+        "seq": 0,
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+      },
+      "answer": {
+        "v": 1,
+        "purpose": "link-answer",
+        "seq": 4,
+        "turn": 1,
+        "audience": "c297e08ee14bcde36ec8bdea4b819de00f5290f223820785b209823576e8e595",
+        "opens": "release",
+        "link": {
+          "number": 1,
+          "public": "58603958877d3eb3b4aebbd13f065a694a8d8d14ad18b81c9d60641a0a76f6c9"
+        },
+        "release": 1,
+        "digest": "99af804a0722353d616c5ad7489e2af768686b6a390ca2d9953bd15adaaf24a0",
+        "box": "dAYofCuYUf/xxrShLPk3i1PbHbd9EdorESi5wP5uCO1fXRYnKM/QUa0bKDV97pcC3nf8J0RZ7IFgmuU1",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "d01b23fac740317e6ca8ce902d93ddbdf18b7c870d5080ce7e331a17e0a04f8edca85a1a6cded7cdabe52f9676631e40927078c78524e57879dd9152ff562b0b"
+      },
+      "sealed": "9EpjB+ViMP2cwd3Fj2iQt8rDqd7pjqwSqnYLtTVKAJ9XDioJIPb058pMzJU2GfrYns5NP5hjsIpihqrPGflJTEe1Lsd63tTpwKXEoTkdcHF8+PyOzN9Hfcy0Ro9pfsRDRL0grYwK+3T+5iSxfueui444uosMqQ==",
+      "expect": "malformed"
+    },
+    {
+      "name": "release-of-another-number",
+      "says": "Release 1, under an answer that names number 2.",
+      "open": {
+        "v": 1,
+        "purpose": "room-open",
+        "seq": 0,
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+      },
+      "answer": {
+        "v": 1,
+        "purpose": "link-answer",
+        "seq": 4,
+        "turn": 1,
+        "audience": "c297e08ee14bcde36ec8bdea4b819de00f5290f223820785b209823576e8e595",
+        "opens": "release",
+        "link": {
+          "number": 1,
+          "public": "58603958877d3eb3b4aebbd13f065a694a8d8d14ad18b81c9d60641a0a76f6c9"
+        },
+        "release": 2,
+        "digest": "2802a9aea18248bbcab54f21e9d30fb09cc55a583d8b62de52fed569049bff4c",
+        "box": "dAYofCuYUf/xxrShLPk3i1PbHbd9EdorESi5wP5uCO1fXRYnKM/QUa0bKDV97pcC3nf8J0RZ7IFgmuU1",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "d862260788baf5e5ed17872e2bfb77c2f5a8f74726ecee3c3134729d56de889b6dd5538196daec0487a8255b3b56125ace4d4fdfc505c46e9f831d771ef7f00a"
+      },
+      "sealed": "9EpjB+ViMP2cwd3Fj2iQt8rDqd7pjqycqfgItTVKAJ9XDioJIPbS6YlXzZA7DqrAhs8AeNJlv4kxxvefIK1fXUyuLpR635/okerC91tJeHp98afbmbUDNdyhAddgNu+JlGEBmL4+cTux8GFv7JQQ5kBP4z8LowDRSjPniH4Dy/Nem8rF9U0e0PALdY3ScZmxJnPKgLsfnAoo7uuGV6kH0B56JG7wqlPw+3nWTjvPsbrrQfwg5LvFVo49PLZ8apchbctSmhXkUncPBQifgyWpCTLNMtj8xXW9Nkw6N2pJ1tehwdPekbTAtXpvbWIS+Gd0jW3eElkzBVa7igZ0gEnYBfdGy4+5z/AmZS7zk2/hfTyPolvMHP7kIIDpApyKvvQjTBdlKXRD56PUWE6hMJgOAZb3M33No+C/qqSCqBFmxSz751m/qQEyg71/fO6tWVmj15KqiDlqzoH333uOEoW5E2nPa0bnxRN5OyZLjIO80btoCPap3VsGK6ZJc1o2/hECTvUDL5qRQ0c6KXlly4IGe+yKtXbk7N6gUNxQ/+RdINKQPeSEF5FNJ4NXQ7muCu/KYVGY4vB8NSpcPHXSXEH9iuhSC5Q041HScqKCRXvu4TuBCgDMBx2pW0Y5HBM777u4PXkneGR095/ES4V6gyzzTjrScM78l0lxofayeSufO2jFkZC+1jdxJdvvh5xQEdFYNznz9luc7scJv7qGTBY020yUVFC+5BgonMPees2Dd6TBWah8iv+q65LxOXEjvvcjBbzVb68EYROGYxjGADnGY0lOS49LjU12ZygeHOm+dDHRsPnPQ4sbb3mbhj359EL1e4eTLD6uEoxKcqrQC0ojl6NrMELg+bqR37xuvW5MyGLqizWM+qFHyNTSV//53HlcV+3WygT7iZBo+4X0oV2tJDYyDIaJOgymDNglCMT9tvETOVaO9/osBoQOQNTJuYL4op8dIhH54tSM+ns4zkYqmftllpW0Gt4xT5pGmMvZPQM7SkuAjs5IYs1Crg0/33VvijI/bQvmhkigt1nXQC7VFR4YEdB6hF/YJBt6hzn/jAoVybEh6iuFDFhOsE1kVrwbK7unM47t3YwAYxGpbwrR4taMPy9IfxuhzfFaDvQ0f74sl//jNbMcPZ2kTGr7ApNA2oaKGB1d2rECpEfdKKunRBLqQN7d1P61fGdMAjzo9QUSLdgSvDcPnSprWn9fdrpG65I4qjvtvAGIsf3SAqgewfbljT4QhsewtXX8q6g3vrbPAAxndPeiNU45Z//16f4Qz9Td+DZtJvZsV5CSnRxzpp4O2sK2ut5Vf53gERiPgf/K9w4GjnD0HoZ/IjH2vfhRWeOk0MpI+d0oBRkXCSqxnw==",
+      "expect": "wrong-number"
+    },
+    {
+      "name": "release-of-another-node",
+      "says": "The first block isn’t the node the room’s open names.",
+      "open": {
+        "v": 1,
+        "purpose": "room-open",
+        "seq": 0,
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+      },
+      "answer": {
+        "v": 1,
+        "purpose": "link-answer",
+        "seq": 4,
+        "turn": 1,
+        "audience": "c297e08ee14bcde36ec8bdea4b819de00f5290f223820785b209823576e8e595",
+        "opens": "release",
+        "link": {
+          "number": 1,
+          "public": "58603958877d3eb3b4aebbd13f065a694a8d8d14ad18b81c9d60641a0a76f6c9"
+        },
+        "release": 1,
+        "digest": "2ff98c7d656483c941937a522e92faae6ad818814d646e38eb8f83718745a25d",
+        "box": "dAYofCuYUf/xxrShLPk3i1PbHbd9EdorESi5wP5uCO1fXRYnKM/QUa0bKDV97pcC3nf8J0RZ7IFgmuU1",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "1bc22b8d147574a2ad571e1a1deb5e045c41df44bea6b1abaf4d0c0753c1924fa8479d8a520cfeea980c643c1ff88ed3630da486698b84620b7c99789d80480b"
+      },
+      "sealed": "9EpjB+ViMP2cwd3Fj2iQt8rDqd7pjqzFqKEJtTVKAJ9XDioJIPbS6YlXzZA7DqrAhs8AeNJlv4kxxvefIK1fXUyuLpR635/okerC91tJeHp98afbmbUDNdyhAddgNu+JlGEBmL4+cTux8GFv7JQQ5kBP4z8LowDRSjPniH4Dy/Nem8rF9U0e0PALdY3ScZmxJnPKgLsfnAoo7uuGV6kH0B56JG3wqlPw+3nWTjvPsbrrQeon7vCWTYM+KuU8P5U2d8sTih/vfzRXBVHP1HTvWnujYYHsyAO+NkQ8KmFLy7+0ucCHz6bKrXpuDiIKvDxxgmCfElgnUFLtiEphhxrYGOpBy4+50vgmZS7uln39b3zK8AeVX/ewZvOqBsvS8K9gFkQsRyca966iW06pNoUFA4ufJgXe5qrr++rX/BQlnSy0tQ/u71J77e4mbOPbWlmr0Y+hiiQC2/nkmWOEE8KlWBGMMhD5iFtqfCgAz4fxxrBhSOeryw1SLK0bKQ5n/x5QGKMDKMqeFBw5LyY0zYUCfL7d7iK37YrwAogA+eMMcYDLOLeLEsQWIoBQUfa8D7/Cbgzatq18I1MdYyqfWxvvmrNdcZZ0oFyKJLLGACb+uWreWF+JRQ+1SRV7SRN9qILLfm5qLDIjqdnQXJYcxnvkaWOHJpjszwBhj7z7eyaUdiDFjYPkxmZ2Y9+m754UA8ZNNTnx7U6d7NoWuN6HTBw020aUVGuu6hZjiJSGNJTBJqORYPtphfLr6ZLuOGwivPcpAtjUcqUEYRmGY3LUHCvSIg8DHZpasEBrNnpZSobtNj7aoObNRukHbnGGhDCd9SjtZ5XfPjTFTf1EJbTBB1wjgd4wdUz4qe3NiOsw6Tg+myGcgCeE+qNL1dW6WOHs/mpWXKDKixaqpsYstoH0oU7gX1CV+HHtCD8VFFjbc8jCmjfrhcHEfZ1e",
+      "expect": "wrong-node"
+    },
+    {
+      "name": "release-with-a-loose-block",
+      "says": "A block that no row of the node leads to.",
+      "open": {
+        "v": 1,
+        "purpose": "room-open",
+        "seq": 0,
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+      },
+      "answer": {
+        "v": 1,
+        "purpose": "link-answer",
+        "seq": 4,
+        "turn": 1,
+        "audience": "c297e08ee14bcde36ec8bdea4b819de00f5290f223820785b209823576e8e595",
+        "opens": "release",
+        "link": {
+          "number": 1,
+          "public": "58603958877d3eb3b4aebbd13f065a694a8d8d14ad18b81c9d60641a0a76f6c9"
+        },
+        "release": 1,
+        "digest": "be10106d03dceccc2b8b7b99d7ef2ef7303722bcd0d6774e72bb457851fc1c61",
+        "box": "dAYofCuYUf/xxrShLPk3i1PbHbd9EdorESi5wP5uCO1fXRYnKM/QUa0bKDV97pcC3nf8J0RZ7IFgmuU1",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "160de5bfc45c8fbb760eb4213616f44f2ef4648fdaa3398b332d7cb774f467bee3e96785c84b3bf528dc22bad1f3613c1e875f19132bc0890ee47e75f645e20f"
+      },
+      "sealed": "9EpjB+ViMP2cwd3Fj2iQt8rDqd7pjqzIqawItTVKAJ9XDioJIPbS6YlXzZA7DqrAhs8AeNJlv4kxxvefIK1fXUyuLpR635/okerC91tJeHp98afbmbUDNdyhAddgNu+JlGEBmL4+cTux8GFv7JQQ5kBP4z8LowDRSjPniH4Dy/Nem8rF9U0e0PALdY3ScZmxJnPKgLsfnAoo7uuGV6kH0B56JG7wqlPw+3nWTjvPsbrrQfwg5LvFVo49PLZ8apchbctSmhXkUncPBQifgyWpCTLNMtj8xXW9Nkw6N2pJ1tehwdPekbTAtXpvbWIS+Gd0jW3eElkzBVa7igZ0gEnYBfdGy4+5z/AmZS7zk2/hfTyPolvMHP7kIIDpApyKvvQjTBdlKXRD56PUWE6hMJgOAZb3M33No+C/qqSCqBFmxSz751m/qQEyg71/fO6tWVmj15KqiDlqzoH333uOEoW5E2nPa0bnxRN5OyZLjIO80btoCPap3VsGK6ZJc1o2/hECTvUDL5qRQ0c6KXlly4IGe+yKtXbk7N6gUNxQ/+RdINKQPeSEF5FNJ4NXQ7muCujNeVCE87xkLSUWaWSYVhD33qkdRddwuxnFJv3dGmHy82jeX1GIUknGCgIrFlA7/dSiMit6OyImzdrWS5ce0XnjZ3CbPsG41wpz5a/uO3uWZnvKitHtlH8nYY679cUUA9tXNTnx8Ead7NoLuI+GXgAmmwPGCGPvoF8lp4CQeseQfPbHCbcsleX77PbtPnsjvuArBdbHbr1BIUfXJ02Sb2jTcFFAW88M2QwuJm1JT+LuMCnbovHPQecUcmnAljCcuF60adbcaGabQoJSJerVDwYlkJo4d1juvb3D3rt6vj9TzTOO2WeCq6cYwNW5TLK+z2sAAqKZ1ESiydE38MG0rk2pdTA6Cd2OawauCY0yRtWv4K0Ebg+c5aNsf4RIVsyX7pvtr58NLBS5496bsGwh20Funq8jx8GIS8wrFNtNmMjcMh4rBBbZrpoWLN9ItnBu9SRjxz17O1mhlhH4pw/eBz3aDl9LU5gswAqMVkI+lTPwjgoXz6wg6DaHC21Nolt2FvNJd4j2d8ng5s9OYxu6ZFjXssncIDUZeH+9yvtaDuM8f9Q+lu2mdedNecjwIzvuEotOysbNTFwFm/RV90yNbLOtVhrqQrLSye7ubGopTlH+51tdcIot7DkX2XYtSW5Wd4RU+tRd6X3/tBWXsP3JHa543fTo6T8ajMfarWnuh6ghrb2wFh90CyYj56UYXc7UgzDL0eWaZatzqEbRQoLT",
+      "expect": "wrong-node"
+    },
+    {
+      "name": "release-with-a-block-missing",
+      "says": "The shelf names a row the release doesn’t hold.",
+      "open": {
+        "v": 1,
+        "purpose": "room-open",
+        "seq": 0,
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+      },
+      "answer": {
+        "v": 1,
+        "purpose": "link-answer",
+        "seq": 4,
+        "turn": 1,
+        "audience": "c297e08ee14bcde36ec8bdea4b819de00f5290f223820785b209823576e8e595",
+        "opens": "release",
+        "link": {
+          "number": 1,
+          "public": "58603958877d3eb3b4aebbd13f065a694a8d8d14ad18b81c9d60641a0a76f6c9"
+        },
+        "release": 1,
+        "digest": "343a4bfa9a102c822e9d2df48de91e8e77d43bfc3e85572228851380a06c0d70",
+        "box": "dAYofCuYUf/xxrShLPk3i1PbHbd9EdorESi5wP5uCO1fXRYnKM/QUa0bKDV97pcC3nf8J0RZ7IFgmuU1",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "4e2e486e684f90532c325cf654871a77ae95c91170da84cc116635a4d4c3267dedb081d09f9c70c65d2cfb0663abadab38653a0606a89c40f490bee528aece01"
+      },
+      "sealed": "9EpjB+ViMP2cwd3Fj2iQt8rDqd7pjqzuqIoJtTVKAJ9XDioJIPbS6YlXzZA7DqrAhs8AeNJlv4kxxvefIK1fXUyuLpR635/okerC91tJeHp98afbmbUDNdyhAddgNu+JlGEBmL4+cTux8GFv7JQQ5kBP4z8LowDRSjPniH4Dy/Nem8rF9U0e0PALdY3ScZmxJnPKgLsfnAoo7uuGV6kH0B56JG7wqlPw+3nWTjvPsbrrQfwg5LvFVo49PLZ8apchbctSmhXkUncPBQifgyWpCTLNMtj8xXW9Nkw6N2pJ1tehwdPekbTAtXpvbWIS+Gd0jW3eElkzBVa7igZ0gEnYBfdGy4+5z/AmZS7zk2/hfTyPolvMHP7kIIDpApyKvvQjTBdlKXRD56PUWE6hMJgOAZb3M33No+C/qqSCqBFmxSz751m/qQEyg71/fO6tWVmj15KqiDlqzoH333uOEoW5E2nPa0bnxRN5OyZLjIO80btoCPap3VsGK6ZJc1o2/hECTvUDL5qRQ0c6KXlly4IGe+yKtXbk7N6gUNxQ/+RdINKQPeSEF5FNJ4NXQ7muCu/KYVGY4vB8NSpcPHXSXEH9iuhSC5Q041HScqKCRXvu4TuBCgDMBx2pW0Y5HBM777u4PXkneGR095/ES4V6gyzzTjrScM78l0lxofayeSufO2jFkZC+1jdxJdvvh5xQEdFYNznz9luc7scJv7qGTBY020yUVFC+5BgonMPees2Dd6TBWah8iv+q65LxOXEjvvcjBbzVb68EYROGYxjGADnGY0lOS49LjU12ZygeHOm+dDHRsPnPQ4sbb3mbhj359EL1e4eTLD6uEoxKcqrQC0ojl6NrMELg+bqR37xuvW5MyGLqizWM+qFHyNTSV//53HlcV+2nnQT0iYli8YX0oU6xZyFvA4COe1r6Z99kSM3uvfNCPUzZ9bR8BbEJFdbIuIGp96APaFe9o4vfvyTwg1Cj+c5XmM4H56WPRT7uws6ClddTJA==",
+      "expect": "wrong-node"
+    },
+    {
+      "name": "release-with-a-block-twice",
+      "says": "One block is there twice.",
+      "open": {
+        "v": 1,
+        "purpose": "room-open",
+        "seq": 0,
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+      },
+      "answer": {
+        "v": 1,
+        "purpose": "link-answer",
+        "seq": 4,
+        "turn": 1,
+        "audience": "c297e08ee14bcde36ec8bdea4b819de00f5290f223820785b209823576e8e595",
+        "opens": "release",
+        "link": {
+          "number": 1,
+          "public": "58603958877d3eb3b4aebbd13f065a694a8d8d14ad18b81c9d60641a0a76f6c9"
+        },
+        "release": 1,
+        "digest": "924285a0e87c494b42a60d74da9c7e2604b1afe3524bf3fa7a4a3666699fec61",
+        "box": "dAYofCuYUf/xxrShLPk3i1PbHbd9EdorESi5wP5uCO1fXRYnKM/QUa0bKDV97pcC3nf8J0RZ7IFgmuU1",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "718d308e2a1ab425340cff292c2aaf500f2f6d9073ca7057f207f66efd54533b55541a01111d5c4a18c8f9559a0895e9257a4aced2984e16fdb8848d48ea890b"
+      },
+      "sealed": "9EpjB+ViMP2cwd3Fj2iQt8rDqd7pjqyKru4PtTVKAJ9XDioJIPbS6YlXzZA7DqrAhs8AeNJlv4kxxvefIK1fXUyuLpR635/okerC91tJeHp98afbmbUDNdyhAddgNu+JlGEBmL4+cTux8GFv7JQQ5kBP4z8LowDRSjPniH4Dy/Nem8rF9U0e0PALdY3ScZmxJnPKgLsfnAoo7uuGV6kH0B56JG7wqlPw+3nWTjvPsbrrQfwg5LvFVo49PLZ8apchbctSmhXkUncPBQifgyWpCTLNMtj8xXW9Nkw6N2pJ1tehwdPekbTAtXpvbWIS+Gd0jW3eElkzBVa7igZ0gEnYBfdGy4+5z/AmZS7zk2/hfTyPolvMHP7kIIDpApyKvvQjTBdlKXRD56PUWE6hMJgOAZb3M33No+C/qqSCqBFmxSz751m/qQEyg71/fO6tWVmj15KqiDlqzoH333uOEoW5E2nPa0bnxRN5OyZLjIO80btoCPap3VsGK6ZJc1o2/hECTvUDL5qRQ0c6KXlly4IGe+yKtXbk7N6gUNxQ/+RdINKQPeSEF5FNJ4NXQ7muCu/KYVGY4vB8NSpcPHXSXEH9iuhSC5Q041HScqKCRXvu4TuBCgDMBx2pW0Y5HBM777u4PXkneGR095/ES4V6gyzzTjrScM78l0lxofayeSufO2jFkZC+1jdxJdvvh5xQEdFYNznz9luc7scJv7qGTBY020yUVFC+5BgonMPees2Dd6TBWah8iv+q65LxOXEjvvcjBbzVb68EYROGYxjGADnGY0lOS49LjU12ZygeHOm+dDHRsPnPQ4sbb3mbhj359EL1e4eTLD6uEoxKcqrQC0ojl6NrMELg+bqR37xuvW5MyGLqizWM+qFHyNTSV//53HlcV+3WygT7iZBo+4X0oV2tJDYyDIaJOgymDNglCMT9tvETOVaO9/osBoQOQNTJuYL4op8dIhH54tSM+ns4zkYqmftllpW0Gt4xT5pGmMvZPQM7SkuAjs5IYs1Crg0/33VvijI/bQvmhkigt1nXQC7VFR4YEdB6hF/YJBt6hzn/jAoVybEh6iuFDFhOsE1kVrwbK7unM47t3YwAYxGpbwrR4taMPy9IfxuhzfFaDvQ0f74sl//jNbMcPZ2kTGr7ApNA2oaKGB1d2rECpEfdKKunRBLqQN7d1P61fGdMAjzo9QUSLdgSvDcPnSprWn9fdrpG65I4qjvtvAGIsf3SAqgewfbljT4QhsewtXX8q6g3vra+VwxodO6oP045Z+zpqulNwNLauWAxTfEtF5mBlh4iooRZ2IzmuetSKp/hEBve1MDYvUhCzy+nW7r3YawN3M1jvPrxZ6Sxo1U9RRe75dTkiu4IBua+G69sUyLjvSDRuz+Iyk1q4yHcbMLMHxwqrTCdtF8VxUqySvwsKCwj6WZDpgWcjHdd9oaxgzBwNx5RC13SF2WgS1tKJVu8kYw3XwuG6bOuuxou28/VIXsEroAGREjjOxwQR9cajFV2te3eVFCEIWKdlOlMfCmeYK1hvJD1KDmG3mHSuAOr8oqlyCQqqwJyTMUafQ/Ye6c9BX6tzMsTPd/BcRuXZil9q6l6DC2V5BYtWPRvx4QMN65KBwXGPGke033YQpb5JLUNXmb7zn3DvixfVjGTjfw9iBOY+MZb4sdRuEKWirmkUzwKBpUVb7E3XlkIZegUUpSuts3Y2kvc664OgkppQOe739dQzQ==",
+      "expect": "wrong-node"
+    },
+    {
+      "name": "release-with-someone-elses-block",
+      "says": "A block whose author isn’t the node’s owner.",
+      "open": {
+        "v": 1,
+        "purpose": "room-open",
+        "seq": 0,
+        "subject": "0ae8ccf2384f5b3192c27f0cb4a6e8119aee0fd2ceb8557d6b5240c0f8ac9013",
+        "node": "019b4f2a-7c00-7000-8000-000000000005",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-23T10:00:00Z",
+        "sig": "956465ea50a4919f99618e2a0c777ae0eae8b28355b7219c6bcb808accd418ca8ebc8dffadd4f0330b76cfc07f0a77eb8d177e7a4682d33317362a984ab1730f"
+      },
+      "answer": {
+        "v": 1,
+        "purpose": "link-answer",
+        "seq": 4,
+        "turn": 1,
+        "audience": "c297e08ee14bcde36ec8bdea4b819de00f5290f223820785b209823576e8e595",
+        "opens": "release",
+        "link": {
+          "number": 1,
+          "public": "58603958877d3eb3b4aebbd13f065a694a8d8d14ad18b81c9d60641a0a76f6c9"
+        },
+        "release": 1,
+        "digest": "9f4ab9923d14f5cb44455a91390827b2bff4199668dd456fb538fa80bf0d6458",
+        "box": "dAYofCuYUf/xxrShLPk3i1PbHbd9EdorESi5wP5uCO1fXRYnKM/QUa0bKDV97pcC3nf8J0RZ7IFgmuU1",
+        "issuer": "47f19c6a447db2b21f216b5a04e6e9c792f23d80757eb5b2d17f6d7b0122c081",
+        "issued_at": "2026-12-24T09:00:00Z",
+        "sig": "e22c979580986e38b16cc7cb69a2cf613959bb7baa5bd6c05d16d33e0de896e22cfc8c8ac24dd022a1adc6a3e4edbce3cb310b895e5234d6aeacd244ca56550e"
+      },
+      "sealed": "9EpjB+ViMP2cwd3Fj2iQt8rDqd7pjqycqfgItTVKAJ9XDioJIPbS6YlXzZA7DqrAhs8AeNJlv4kxxvefIK1fXUyuLpR635/okerC91tJeHp98afbmbUDNdyhAddgNu+JlGEBmL4+cTux8GFv7JQQ5kBP4z8LowDRSjPniH4Dy/Nem8rF9U0e0PALdY3ScZmxJnPKgLsfnAoo7uuGV6kH0B56JG7wqlPw+3nWTjvPsbrrQfwg5LvFVo49PLZ8apchbctSmhXkUncPBQifgyWpCTLNMtj8xXW9Nkw6N2pJ1tehwdPekbTAtXpvbWIS+Gd0jW3eElkzBVa7igZ0gEnYBfdGy4+5z/AmZS7zk2/hfTyPolvMHP7kIIDpApyKvvQjTBdlKXRD56PUWE6hMJgOAZb3M33No+C/qqSCqBFmxSz751m/qQEyg71/fO6tWVmj15KqiDlqzoH333uOEoW5E2nPa0bnxRN5OyZLjIO80btoCPap3VsGK6ZJc1o2/hECTvUDL5qRQ0c6KXlly4IGe+yKtXbk7N6gUNxQ/+RdINKQPeSEF5FNJ4NXQ7muCu/KYVGY4vB8NSpcPHXSXEH9iuhSC5Q041HScqKCRXvu4TuBCgDMBx2pW0Y5HBM777u4PXkneGR095/ES4V6gyzzTjrScM78l0lxofayeSufO2jFkZC+1jdxJdvvh5xQEdFYNznz9luc7scJv7qGTBY020yUVFC+5BgonMPees2Dd6TBWah8iv+q65LxOXEjvvcjBbzVb68EYROGYxjGADnGY0lOS49LjU12ZygeHOm+dDHRsPnPQ4sbb3mbhj359EL1e4eTLD6uEoxKcqrQC0ojl6NrMELg+bqR37xuvW5MyGLqizWM+qFHyNTSV//53HlcV+3WygT7iZBo+4X0oV2sJDVvDtPaag2sXIkjUsOpt/VAP1LQ/ql+BdcBFNjN6ois9sgZdUau4Iff8ig0mxF9n/xmkZzuHYE/HJscypzePQM7SkuAjs5IYs1Crg0/33VvijI/bQvmhkigt1nXQC7VFR4YEdB6hF/YJBt6hzn/jAoVybEh6iuFDFhOsE1kVrwbK7unM47t3YwAYxGpbwrR4taMPy9IfxuhzfFaDvQ0f74sl//jNbMcPZ2kTGr7ApNA2oaKGB1d2rECpEfdKKunRBLqQN7d1P61fGdMAjzo9QUSLdgSvDcPnSprWn9fdrpG65I4qjvtvAGIsf3SAqgewfbljT4QhsewtXX8q6g3vrbPAAxndPeiNU45Z//16f4Qz9Td+DZtJvZsV5CSnRxzpp4O2sK2ut5Vf53gERiPgf/K9w4GjnD0HkPoHKb2vfhRjK5XUsrvc+vg7+nthBIYWg==",
+      "expect": "wrong-node"
+    }
+  ],
   "wraps": [
     {
       "name": "by-person",

@@ -76,6 +76,7 @@ function notes(): PublicNodes & { asked: number; told: () => void } {
       held = page.on
       return Promise.resolve(held)
     },
+    release: () => Promise.resolve({ ok: false as const, reason: 'off' as const }),
   }
   return one
 }

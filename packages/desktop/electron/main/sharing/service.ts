@@ -547,7 +547,7 @@ export class SharingService {
         // An invitation for the node is answered once this computer holds its stay on a line that is up (`inbox.ts`).
         attached.inbox.moved(node.room)
         void settleAudience(node, this.deps.publicNodes)
-        if (node.caughtUp) void settleLink(node, this.deps.people)
+        if (node.caughtUp) void settleLink(node, this.deps)
       },
       land: (node) => this.land(attached, node, ctx()),
       jobs: () => this.deps.jobs?.() ?? null,
