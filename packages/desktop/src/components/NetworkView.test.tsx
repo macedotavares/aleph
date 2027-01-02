@@ -444,7 +444,7 @@ describe('Network', () => {
       render(<NetworkView />)
       await wait(0)
       const line =
-        'This computer is waiting for approval. Nodes people share with you show here once you approve it in Settings › Identity on a computer that holds your key.'
+        'This computer is waiting for approval. Nodes people share with you show here once you approve it in Settings › Identity on another of your computers.'
       const away = 'Aleph can’t reach your instance at aleph.example. Nodes people share with you show here once it can.'
       expect(screen.getByText(line).getAttribute('role')).toBe('status')
       expect(screen.queryByText(away)).toBeNull()

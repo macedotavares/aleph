@@ -18,7 +18,7 @@ export function keyInFours(key: string, whole = false): string {
 
 /** The warning before the first share: the unchecked sheet's note on the Identity page, and what Publish shows before anything goes public. */
 export const SHEET_WARNING =
-  'Before you share anything, check that you can read your recovery sheet. It is the one way back to your identity if you lose every computer that holds your key, and Aleph can’t recover it for you.'
+  'Before you share anything, check that you can read your recovery sheet. It is the one way back to your identity if you lose every one of your computers, and Aleph can’t recover it for you.'
 
 /** The warning as Publish asks it (docs/plans/n4-publish.md, 4.7), and as a first Share… does: its title and its two buttons. */
 export const SHEET_ASK = {
@@ -37,14 +37,12 @@ const EARLIER_KEY = 'This computer’s key before its recovery, or the computer 
 
 /**
  * The line under a device's name: this computer or its earlier key first,
- * then whether it holds the key, its system, when it was approved, and the
- * start of its key.
+ * then its system, when it was approved, and the start of its key.
  */
 export function deviceLine(device: IdentityDevice, now: number): string {
   const parts = [PLATFORM_NAMES[device.platform], `Approved ${dayName(new Date(device.approvedAt), new Date(now))}`, `Key ${device.device.slice(0, 8)}`]
   const lead = device.thisDevice ? ['This computer'] : device.earlier ? [EARLIER_KEY] : []
-  const holds = device.holdsKey ? ['Holds your key'] : []
-  return [...lead, ...holds, ...parts].join(' · ')
+  return [...lead, ...parts].join(' · ')
 }
 
 /** "4 tries left", "1 try left". */

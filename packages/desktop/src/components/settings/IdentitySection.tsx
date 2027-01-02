@@ -43,11 +43,14 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 // can write a request, so nothing a request holds reaches the page before
 // those words prove it.
 //
-// Each device's line says whether it holds the key, and Remove says what it
-// can't do to such a computer: Aleph can't take the key back from it
-// (docs/plans/n1-review2-fixes.md, DF2 to DF4). A removed computer that still
-// holds the key offers "Forget my key here…" and "Use this computer again"
-// in place of "Ask again", since it can't tell whether its person removed it.
+// Every computer the person approves holds their key, which its approval
+// hands it (docs/plans/network-1-people.md, section 10), so no device's line
+// says so. Remove says what it can't do to a computer that holds the key:
+// Aleph can't take it back (docs/plans/n1-review2-fixes.md, DF2 to DF4). A
+// removed computer that still holds the key offers "Forget my key here…" and
+// "Use this computer again" in place of "Ask again", since it can't tell
+// whether its person removed it. "Keep my key here too" shows on an approved
+// computer that lacks the key: one approved by an older build.
 //
 // On a computer whose key is locked by a passphrase, every action opens the
 // passphrase's dialog first, then runs. Motion (4.6): the dialogs arrive and
@@ -73,10 +76,10 @@ const NONE_NOTE =
 
 /** The removed page's note when the key is still on this computer. */
 const REMOVED_WITH_KEY =
-  'Another computer that holds your key removed this one, so what this computer signs no longer counts. Your key is still here. If you removed it yourself, you can forget your key here. If you didn’t, someone else has your key, and Aleph can’t take it back from them.'
+  'Another of your computers removed this one, so what this computer signs no longer counts. Your key is still here. If you removed it yourself, you can forget your key here. If you didn’t, someone else has your key, and Aleph can’t take it back from them.'
 /** What forgetting the key on this computer does. */
 const FORGET_BODY =
-  'Aleph deletes its copy of your key from this computer. Your recovery sheet and the other computers that hold your key keep theirs. To use this computer again afterwards, ask for approval from one of them, or type your recovery sheet.'
+  'Aleph deletes its copy of your key from this computer. Your recovery sheet and your other computers keep theirs. To use this computer again afterwards, ask for approval from one of them, or type your recovery sheet.'
 
 /** Whether a passphrase locks the key in this run: every action unlocks it first. */
 function isLocked(view: IdentityView): boolean {
@@ -255,7 +258,7 @@ function NonePage({ view, actions }: { view: None; actions: Actions }) {
   }
   if (request !== null && !request.expired) {
     return (
-      <SettingsPage lead="Waiting for approval. On a computer that holds your key, open Settings › Identity, choose Approve a computer, and type these words.">
+      <SettingsPage lead="Waiting for approval. On another of your computers, open Settings › Identity, choose Approve a computer, and type these words.">
         <SettingsGroup>
           <SettingsRow
             label={
@@ -481,7 +484,7 @@ function IdentityPage({ view, actions, onClose }: { view: Exclude<IdentityView, 
       return (
         <NotePage
           label="This computer"
-          note="This computer was removed from your devices. It can no longer publish or share as you. To bring it back, ask again and approve it from a computer that holds your key."
+          note="This computer was removed from your devices. It can no longer publish or share as you. To bring it back, ask again and approve it from another of your computers."
           button="Ask again"
           onPress={actions.ask}
           busy={actions.busy}

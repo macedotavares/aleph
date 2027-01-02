@@ -41,7 +41,7 @@ const REMOVE_EARLIER =
 
 /** What removing a computer that holds the key does, and what it can't. */
 const removeHolder = (name: string): string =>
-  `${name} holds your key. Once removed, what it signs with its own key is refused, but Aleph can’t take your key back from it. If you still have that computer, open Aleph on it and choose Forget my key here. If someone else has it and can get into it, they can still act as you.`
+  `${name} holds your key, as each of your computers does. Once removed, what it signs with its own key is refused, but Aleph can’t take your key back from it. If you still have that computer, open Aleph on it and choose Forget my key here. If someone else has it and can get into it, they can still act as you.`
 /** What removing an earlier key that holds the key does. */
 const REMOVE_EARLIER_HOLDER =
   'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. If that computer holds your key, Aleph can’t take the key back from it. To bring that computer back later, approve it again.'
