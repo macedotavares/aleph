@@ -2656,13 +2656,6 @@
   width: 100%;
 }
 
-/* Settings › Sharing's refused address, under the row's description. */
-.share-line--refused {
-  display: block;
-  margin-top: var(--space-2);
-  color: var(--danger);
-}
-
 /* The set-up dialog's steps cross-fade at `base`, with no slide; reduced
    motion shortens the token and keeps the fade. */
 .identity-step {
