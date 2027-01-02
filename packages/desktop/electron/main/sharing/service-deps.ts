@@ -46,9 +46,10 @@ export interface SharingDeps {
   system?: SystemSignals
   /**
    * Where the people this person met are kept, and their instance: the domain a handle with none is on, and whether this
-   * person holds a handle there, by which others can share with them.
+   * person holds a handle there, by which others can share with them. `hold` keeps the instance another computer of
+   * theirs named (`inbox-notes.ts`) as one this computer has used, so that it is theirs here too.
    */
-  people: { dir: string; home: () => string; held: () => boolean; fetch: typeof fetch }
+  people: { dir: string; home: () => string; held: () => boolean; hold: (domain: string) => void; fetch: typeof fetch }
   /** Where a note goes: the console's warning, unless a test takes it. */
   log?: (line: string) => void
 }

@@ -29,9 +29,9 @@ import { renameOpenWorkspace } from './workspace-rename.js'
 import { writeStartupError } from './startup-log.js'
 import { startUpdates } from './update-ipc.js'
 import { identityActor, identityService, startIdentity, stopIdentity } from './identity-ipc.js'
-import { readDomains } from './published/account.js'
+import { addDomain, readDomains } from './published/account.js'
 import { defaultInstance } from './published/config.js'
-import { startPublished, stopPublished } from './published-ipc.js'
+import { learnInstance, startPublished, stopPublished } from './published-ipc.js'
 import { settleSharing, sharingWindowLoaded, startSharing, stopSharing } from './sharing-ipc.js'
 import { identityWindowArgs } from './identity/gate.js'
 import { publishingWindowArgs } from './published/gate.js'
@@ -564,6 +564,11 @@ function bootstrap(): void {
       dir: identityDir,
       home: () => readDomains(identityDir)[0] ?? defaultInstance(process.env),
       held: () => readDomains(identityDir).length > 0,
+      // Another computer of this person's named the instance they hold their handle on.
+      hold: (domain) => {
+        addDomain(identityDir, domain)
+        learnInstance(domain)
+      },
       fetch: netFetch,
     },
     appName: app.getName(),

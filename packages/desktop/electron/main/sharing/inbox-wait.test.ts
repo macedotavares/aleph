@@ -7,13 +7,29 @@
 // invented.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NetworkRequest } from '@aleph/shared'
+import { AUDIT_TICKS, type NetworkRequest } from '@aleph/shared'
 import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import type { SystemSignals } from './line-watch.js'
 import type { Wait } from './relay-client.js'
 import { testInstance, type TestInstance } from './test-instance.js'
+import { InboxWait } from './inbox-wait.js'
 import { EMPTY_WORKSPACE, TRIP, TRIP_WORKSPACE, member, quickWait, removeRoots, testActor, until, type Member } from './test-support.js'
+
+/** The audit's scope a call is made in, '' outside any. */
+const scope = vi.hoisted(() => ({ now: '' }))
+vi.mock('../audit.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../audit.js')>()),
+  auditScope: <T>(name: string, fn: () => T): T => {
+    const before = scope.now
+    scope.now = name
+    try {
+      return fn()
+    } finally {
+      scope.now = before
+    }
+  },
+}))
 
 const roots: string[] = []
 let relay: TestRelay
@@ -120,4 +136,40 @@ describe('a wait at the person’s instance', () => {
     await new Promise((done) => setTimeout(done, 300))
     expect(instance.asked).toHaveLength(asked)
   }, 30_000)
+
+  it('is made under a tick’s name, so a probe never waits for it, and the read it leads to is not', async () => {
+    const ran: string[] = []
+    const ranAs = (what: string): void => void ran.push(`${what}: ${scope.now}`)
+    const made = new InboxWait({
+      actor: {
+        person: bea.key,
+        inboxRead: (input) => {
+          ranAs('sign')
+          return testActor(bea, beaLaptop, 'Bea Sousa').inboxRead(input)
+        },
+      },
+      home: () => {
+        ranAs('home')
+        return 'aleph.example'
+      },
+      held: () => {
+        ranAs('held')
+        return true
+      },
+      fetch: () => Promise.resolve(Response.json({ result: 'changed', mark: 1 })),
+      clock: () => Date.now(),
+      wait: () => () => undefined,
+      read: () => {
+        ranAs('read')
+        made.stop()
+        return Promise.resolve()
+      },
+      note: (_what, code) => void ran.push(code),
+    })
+    // The opening asks `held` and `home` itself first, at a start, a wake or a read, which are work already.
+    made.open()
+    await until('the wait led to a read', () => ran.some((line) => line.startsWith('read')))
+    expect(ran.slice(2)).toEqual(['held: inbox-wait', 'home: inbox-wait', 'sign: inbox-wait', 'read: '])
+    expect(AUDIT_TICKS.has('inbox-wait')).toBe(true)
+  })
 })

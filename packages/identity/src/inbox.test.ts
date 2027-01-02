@@ -14,7 +14,15 @@ import {
 import { describe, expect, it } from 'vitest'
 import { INBOX_INFO, openWith, openWrap, sealWith, wrapFor } from './box.js'
 import { canonicalJson } from './canonical-json.js'
-import { checkInboxInvitation, invitationDevices, makeInboxInvitation, openInboxInvitation, type InvitationInput } from './inbox.js'
+import {
+  checkInboxInvitation,
+  invitationDevices,
+  makeInboxInvitation,
+  openInboxInvitation,
+  openPassedInvitation,
+  passInvitationKey,
+  type InvitationInput,
+} from './inbox.js'
 import { newSeed, publicKeyOf } from './keys.js'
 import { makeProfile, signProfile } from './profile.js'
 import { makeDeviceStatement, makeRemoval, signAs } from './statements.js'
@@ -354,5 +362,68 @@ describe('what opening an invitation refuses', () => {
     const fromLaptop = signed({}, { ...CONTENT, card: cardOf('ana', 'Ana Lima', laptop) })
     expect(openInboxInvitation(fromLaptop, seeds.bea, NONE).ok).toBe(true)
     expect(openInboxInvitation(fromLaptop, seeds.bea, { removals: [removalOf('ana', 'ana-laptop')] })).toEqual({ ok: false, reason: 'bad-card' })
+  })
+})
+
+describe('an invitation’s key passed between a person’s computers', () => {
+  // Bea approved her laptop after Ana made this one, so its key is wrapped for Bea's own key alone.
+  const before = made({ devices: [] })
+  /** The one box `passInvitationKey` made, or an empty text, which opens nothing. */
+  const boxOf = (passed: InvitationWrap[]): string => passed[0]?.box ?? ''
+  /** A key that is not the invitation's, wrapped for the laptop as the invitation's would be. */
+  const falseBox = (): string => base64(wrapFor(BEA_LAPTOP, new Uint8Array(randomBytes(32)), INBOX_INFO))
+
+  it('opens the invitation on a computer it holds no wrap for, with what every other computer reads', () => {
+    const passed = passInvitationKey(before, seeds.bea, [BEA_LAPTOP])
+    expect(passed.map((wrap) => wrap.to)).toEqual([BEA_LAPTOP])
+    expect(bytesIn(boxOf(passed))).toHaveLength(92)
+    expect(openPassedInvitation(before, boxOf(passed), seeds['bea-laptop'], NONE)).toEqual(openInboxInvitation(before, seeds.bea, NONE))
+    expect(openPassedInvitation(before, boxOf(passed), seeds['bea-laptop'], NONE)).toMatchObject({ ok: true, title: 'Bookshops to visit' })
+  })
+
+  it('is wrapped for each computer named, and a box opens with the seed it was made for alone', () => {
+    const other = newSeed()
+    const passed = passInvitationKey(before, seeds.bea, [BEA_LAPTOP, publicKeyOf(other)])
+    expect(passed.map((wrap) => wrap.to)).toEqual([BEA_LAPTOP, publicKeyOf(other)])
+    expect(openPassedInvitation(before, passed[1]?.box ?? '', other, NONE).ok).toBe(true)
+    expect(openPassedInvitation(before, boxOf(passed), other, NONE)).toEqual({ ok: false, reason: 'bad-seal' })
+    expect(passInvitationKey(before, seeds.bea, [])).toEqual([])
+  })
+
+  it('is passed on by a computer that was itself passed it', () => {
+    const own = boxOf(passInvitationKey(before, seeds.bea, [BEA_LAPTOP]))
+    const third = newSeed()
+    const passed = passInvitationKey(before, seeds['bea-laptop'], [publicKeyOf(third)], own)
+    expect(openPassedInvitation(before, boxOf(passed), third, NONE).ok).toBe(true)
+  })
+
+  it('answers bad-seal when it is false, and a false one is never passed on', () => {
+    expect(openPassedInvitation(before, falseBox(), seeds['bea-laptop'], NONE)).toEqual({ ok: false, reason: 'bad-seal' })
+    expect(openPassedInvitation(before, 'no box', seeds['bea-laptop'], NONE)).toEqual({ ok: false, reason: 'bad-seal' })
+    expect(passInvitationKey(before, seeds['bea-laptop'], [keys.cai], falseBox())).toEqual([])
+    // A sender can wrap a false key too: it opens nothing, and goes no further.
+    const wraps = wrapsOf(new Uint8Array(randomBytes(32)))
+    expect(passInvitationKey(signed({ wraps }), seeds.bea, [BEA_LAPTOP])).toEqual([])
+  })
+
+  it('opens no other invitation, a second one to the same node among them', () => {
+    const box = boxOf(passInvitationKey(before, seeds.bea, [BEA_LAPTOP]))
+    expect(openPassedInvitation(made({ devices: [] }), box, seeds['bea-laptop'], NONE)).toEqual({ ok: false, reason: 'bad-seal' })
+  })
+
+  it('is not there to pass on a computer with no wrap and no box', () => {
+    expect(passInvitationKey(before, seeds['bea-laptop'], [keys.cai])).toEqual([])
+  })
+
+  it('opens what the sender sealed under the same rules: its content and its card are checked', () => {
+    const noTitle = signed({}, without('title'))
+    const anothersCard = signed({}, { ...CONTENT, card: cardOf('bea', 'Bea Sousa', bea) })
+    const opened = (doc: InboxInvitation) => openPassedInvitation(doc, boxOf(passInvitationKey(doc, seeds.bea, [BEA_LAPTOP])), seeds['bea-laptop'], NONE)
+    expect(opened(noTitle)).toEqual({ ok: false, reason: 'bad-content' })
+    expect(opened(anothersCard)).toEqual({ ok: false, reason: 'bad-card' })
+  })
+
+  it('leaves out a computer no wrap can be made for, so it stops no other', () => {
+    expect(passInvitationKey(before, seeds.bea, ['f'.repeat(64), BEA_LAPTOP]).map((wrap) => wrap.to)).toEqual([BEA_LAPTOP])
   })
 })
