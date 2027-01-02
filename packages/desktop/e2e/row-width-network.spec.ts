@@ -8,7 +8,8 @@ import { present } from '@aleph/shared'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { MAIN, ANA_TREE, BEA_TREE, TRIP, closeShare, makeIdentity, setTheme, showTrip, tripRow } from './shared-node-support.js'
-import { inkIn } from './ink.js'
+import { heading } from '../test-support/org-headings.js'
+import { inkIn, textInk, type Ink } from './ink.js'
 import { buttonOf, dialogOf, firstShare, group, squeezedRows, withStand } from './network-support.js'
 import { gotoSection, type Workspace } from './workspace.js'
 
@@ -134,6 +135,108 @@ test('With me and By me keep each row’s width, with a long title and long name
       for (const page of [a, b]) await placeholderFits(page, `${String(width)} px`)
       await shoot(a, `network-by-me-${String(width)}`)
       await shoot(b, `network-with-me-${String(width)}`)
+    }
+  })
+})
+
+const ALLOTMENT = '7d000000-0000-4000-8000-000000000001'
+const BREAD = '7d000000-0000-4000-8000-000000000002'
+/** Ana's tree with two nodes more, whose people don't accept. */
+const TWO_MORE = `${ANA_TREE}${heading(3, 'Allotment rota', ALLOTMENT)}${heading(3, 'Bread orders', BREAD)}`
+
+/** Names `handles` in `node`'s Share window, which `row`'s menu opens, and presses Share. */
+async function shareBy(page: Page, node: string, title: string, handles: readonly string[]): Promise<void> {
+  await page.locator(`${MAIN} .block-editor-input[data-block-id="${node}"]`).click({ button: 'right' })
+  await page.locator('.block-context-menu').getByText('Share…', { exact: true }).click()
+  await expect(dialogOf(page).locator('.confirm-title')).toHaveText(`Share ${title}`)
+  const field = dialogOf(page).getByLabel('Share with', { exact: true })
+  for (const handle of handles) {
+    await field.fill(`@${handle}`)
+    await expect(dialogOf(page).locator('.share-offer')).toContainText(`@${handle}@`)
+    await field.press('Enter')
+    await expect(field).toHaveValue('')
+  }
+  await buttonOf(page, 'Share').click()
+  await expect(dialogOf(page)).toHaveCount(0, { timeout: 30_000 })
+}
+
+/**
+ * The By me line of `node` keeps what follows the name whole: each of its lines is inside every box around it, its ink
+ * reaches the end of the text, and it ends before Share…’s ink, which stands level with the line's first line. In both
+ * themes, from pixels.
+ */
+async function noteIsWhole(page: Page, node: string, capital: string, where: string): Promise<void> {
+  const entry = group(page, 'By me')
+    .locator('.references-entry')
+    .filter({ has: page.locator(`[data-row-block-id="${node}"]`) })
+  const rest = entry.locator('.network-who-rest')
+  const share = entry.getByRole('button', { name: 'Share…', exact: true })
+  await share.scrollIntoViewIfNeeded()
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    const lines = await rest.evaluate((el) => {
+      let end = Infinity
+      for (let box: Element | null = el; box !== null && !box.classList.contains('references-entry-about'); box = box.parentElement)
+        end = Math.min(end, box.getBoundingClientRect().right)
+      const text = document.createRange()
+      text.selectNodeContents(el)
+      return [...text.getClientRects()].map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height, over: r.right - end }))
+    })
+    const button = await textInk(page, share, 'S')
+    const first = await textInk(page, entry.locator('.network-who-name'), capital)
+    const off = (first.top + first.bottom) / 2 - (button.top + button.bottom) / 2
+    const inks: Ink[] = []
+    for (const line of lines) inks.push(present(await inkIn(page, { x: line.x - 1, y: line.y, width: line.width + 1, height: line.height }, 30)))
+    const over = Math.max(...lines.map((line) => line.over))
+    const gap = Math.min(...inks.map((ink) => button.left - ink.right))
+    const short = Math.max(...lines.map((line, i) => line.x + line.width - present(inks[i]).right))
+    console.log(
+      `[note] ${where}, ${theme}: ${String(lines.length)} line(s), ${over.toFixed(2)} px past its box, ink ${short.toFixed(2)} px short of its text, ${gap.toFixed(2)} px before Share…'s; Share… ${off.toFixed(2)} px off the first line`,
+    )
+    expect.soft(over, `${where}, ${theme}: the note is inside its boxes`).toBeLessThanOrEqual(0.01)
+    expect.soft(short, `${where}, ${theme}: the note’s last letter is drawn`).toBeLessThanOrEqual(3)
+    expect.soft(gap, `${where}, ${theme}: the note ends before Share…`).toBeGreaterThan(0)
+    expect.soft(Math.abs(off), `${where}, ${theme}: Share… level with the first line`).toBeLessThanOrEqual(0.75)
+  }
+  await setTheme(page, 'light')
+}
+
+test('By me keeps the note of who hasn’t accepted whole, for one person and for three', async () => {
+  test.setTimeout(300_000)
+  await withStand(async ({ open }) => {
+    // Each takes a handle and quits, so nobody answers what Ana shares.
+    for (const [name, handle] of [
+      [BEA_LONG, 'bea'],
+      ['Cai Rocha', 'cai'],
+      ['Dee Park', 'dee'],
+    ] as const) {
+      const theirs = await open(BEA_TREE)
+      await makeIdentity(theirs.page)
+      await gotoSection(theirs.page, 'Notebook')
+      await firstShare(theirs.page, theirs.page.locator(`${MAIN} .outline-item-row`, { hasText: 'Garden jobs' }).first(), 'Garden jobs', name, handle)
+      await closeShare(theirs.page)
+      await theirs.close()
+    }
+    const anas = await open(TWO_MORE)
+    const a = anas.page
+    await makeIdentity(a)
+    await showTrip(a)
+    await firstShare(a, tripRow(a), 'Trip plan', ANA_LONG, 'ana')
+    await closeShare(a)
+    await shareBy(a, ALLOTMENT, 'Allotment rota', ['bea'])
+    await shareBy(a, BREAD, 'Bread orders', ['bea', 'cai', 'dee'])
+
+    await gotoSection(a, 'Network')
+    const notes = group(a, 'By me').locator('.network-who-rest')
+    await expect(notes).toHaveText(['· Hasn’t accepted yet', 'and 2 others · Haven’t accepted yet'], { timeout: 30_000 })
+    for (const width of WINDOWS) {
+      await widthOf(anas, width)
+      await expect.poll(() => squeezedRows(a), { message: `${String(width)} px` }).toEqual([])
+      await noteIsWhole(a, ALLOTMENT, 'B', `one waiting, ${String(width)} px`)
+      await noteIsWhole(a, BREAD, 'B', `three waiting, ${String(width)} px`)
+      await shoot(a, `network-waiting-${String(width)}`)
     }
   })
 })

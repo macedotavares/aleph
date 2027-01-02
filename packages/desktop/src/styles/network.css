@@ -95,25 +95,32 @@
   font-size: var(--type-caption-size);
 }
 
-/* Who has a node of yours, on one line over its row (backlog #2234): the name is cut first, what follows it last. */
+/*
+ * Who has a node of yours, over its row (backlog #2234). The name is cut first, down to its least; then the line wraps,
+ * and what follows the name goes whole to the next one. Share… keeps the first line's end.
+ */
 .network-who {
   display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.25em;
   min-width: 0;
-  white-space: pre;
 }
 
 .network-who-name {
+  flex: 1 1 2.5em;
   min-width: 0;
+  max-width: max-content;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-/* Whole while the name has room to give, and cut only where it leaves the name none. */
 .network-who-rest {
-  flex: none;
-  max-width: calc(100% - 2.5em);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.network-view .references-entry-about {
+  align-items: baseline;
 }
 
 /* Whose node a page is, under its title. */
