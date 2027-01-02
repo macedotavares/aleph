@@ -8,7 +8,7 @@
 
 import type { Database } from 'better-sqlite3'
 
-/** The writer's table of changed blocks (`org-writer.ts`, `CHANGES`). */
+/** The writer's table of changed blocks (`watched-changes.ts`, `CHANGES`). */
 const INTO = 'temp.org_changes'
 
 /** The rows carrying the tag `tag` (an id) beside another tag with a formula, named unless they are. */

@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2739, most imported first.
+Showing 60 of 2750, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 210 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 200 files
@@ -225,8 +225,8 @@ Showing 60 of 2739, most imported first.
 - `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 18 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 17 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 17 files
+- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 17 files
 - `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 16 files
-- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 16 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
