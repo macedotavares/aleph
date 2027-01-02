@@ -82,14 +82,17 @@ export class IdentityService {
 
   /**
    * `identity:state`: a tick, then the view. A key store that refused once is
-   * tried again here, each time the page asks, and never by the timer's tick.
+   * tried again here, each time the page asks, and never by the timer's tick. `moved` is called when the view differs
+   * from the one last seen: the next tick finds no difference then, so this is the one call that can say it.
    */
-  state(): Promise<IdentityView> {
+  state(moved: () => void = () => undefined): Promise<IdentityView> {
     return this.#run(async () => {
       if (this.#ctx.memory.deviceOpens === false) this.#ctx.memory.deviceOpens = null
       await tick(this.#ctx)
       const view = await viewOf(this.#ctx)
-      this.#seen = fingerprint(view)
+      const seen = fingerprint(view)
+      if (seen !== this.#seen) moved()
+      this.#seen = seen
       return view
     }, STOPPED)
   }
