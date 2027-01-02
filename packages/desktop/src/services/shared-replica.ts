@@ -85,6 +85,8 @@ export interface SharedReplica {
   row(id: string): SharedRow | null
   /** Whether an open copy holds the row `id` now, asking nothing: a row made at the key is held from its first frame (SN2 step 4). */
   holdsNow(id: string): boolean
+  /** Whether the window knows, asking nothing, that row `id` is in a shared node: a node itself, a row an open copy holds, or one it placed in a node before. */
+  inNodeNow(id: string): boolean
   /** Called each time `row(id)` may answer differently: a copy opened, the shared nodes changed. Returns the way to stop. */
   watch(callback: () => void): () => void
   /** A node's label for a mention, from the index: undefined while it is asked, null for a node this workspace doesn't hold (D4). */
@@ -648,6 +650,15 @@ class Copies implements SharedReplica, SharedTextSteps, SharedLater {
     return copy?.state === 'open' && copy.holds(id)
   }
 
+  inNodeNow(id: string): boolean {
+    return this.nodeNow(id) !== undefined
+  }
+
+  /** The node that holds row `id`, as far as the window knows without asking; undefined for none it knows of. */
+  private nodeNow(id: string): string | undefined {
+    return this.homes.get(id) ?? (this.nodes?.has(id) === true ? id : this.openHolder(id))
+  }
+
   row(id: string): SharedRow | null {
     const node = this.homeOf(id)
     const copy = node === null ? undefined : this.copies.get(node)
@@ -870,7 +881,7 @@ class Copies implements SharedReplica, SharedTextSteps, SharedLater {
   // A step on rows of a shared node is checked against the others' changes since it was made (D45).
   pointOf(rows: readonly string[]): { node: string; point: Uint8Array } | null {
     for (const id of rows) {
-      const node = this.homes.get(id) ?? (this.nodes?.has(id) === true ? id : this.openHolder(id))
+      const node = this.nodeNow(id)
       const copy = node === undefined ? undefined : this.copies.get(node)
       if (copy?.state === 'open' && copy.doc !== null) return { node: copy.node, point: copy.doc.oplogVersion().encode() }
     }

@@ -321,11 +321,14 @@ function placeAgain(ctx: Ctx, row: PasteReceipt['placed'][number]): PasteReceipt
 function redoRestoredRow(ctx: Ctx, row: PasteReceipt['restored'][number]): PasteReceipt['restored'][number] {
   // Read where the row stands once it is back: the restore may have taken it out under the same new ids (`bringBack`).
   const taken = isTrashed(ctx.db, row.blockId) ? restoreBlock(ctx, row.blockId).takenOut : undefined
-  const at = taken === undefined ? row.placementId : pairOf(taken.places, row.placementId)
-  if (!placementExists(ctx.db, at)) return row
+  // Such a restore files the row in the Library under a place it makes each time, which the undo took away: the paste
+  // moves that place, as it did, and the receipt names it with where it stood, for the next undo.
+  const from = taken === undefined ? null : placeRestored(ctx.db, taken)
+  const { takenOut: _before, ...rest } = from === null ? row : { ...row, placementId: from.id, fromParentId: from.parent, fromPosition: from.position }
+  const at = taken === undefined ? rest.placementId : pairOf(taken.places, rest.placementId)
+  if (taken === undefined && !placementExists(ctx.db, at)) return row
   // The take-out this redo made, which its undo takes back: the move's, the restore's, or none.
-  const takenOut = movePlacement(ctx, at, row.toParentId, row.toPosition, false, false, 'keep').takenOut ?? taken
-  const { takenOut: _before, ...rest } = row
+  const takenOut = (placementExists(ctx.db, at) ? movePlacement(ctx, at, row.toParentId, row.toPosition, false, false, 'keep').takenOut : undefined) ?? taken
   return takenOut === undefined ? rest : { ...rest, takenOut }
 }
 

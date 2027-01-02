@@ -191,6 +191,8 @@ function pairsOf(db: Database, plan: Omit<TakeOutPlan, 'takenOut'>, moving: stri
   ).all(ids) as Row[]
   const kept = ownIdsOf([['placements', places.filter((row) => !gone(row))]], map, idOf)
   const root = plan.root
+  // A restore's place in the Library, which its take-back takes away: the plan is read before the restore files one.
+  const filed = plan.move ? undefined : places.find((row) => row['block_id'] === root && row['parent_id'] === LIBRARY_BLOCK_ID)?.['id']
   // The root's place: the one the move takes out, or the one the restore leaves it in (the Library's entry).
   const rootPlace = places.find((row) => row['block_id'] === root && (row['id'] === moving || !gone(row)))?.['id']
   const place = typeof rootPlace === 'string' ? rootPlace : ''
@@ -213,6 +215,7 @@ function pairsOf(db: Database, plan: Omit<TakeOutPlan, 'takenOut'>, moving: stri
       db,
       places.filter(gone).map(({ id }) => id),
     ),
+    ...(typeof filed === 'string' ? { filed } : {}),
   }
 }
 
@@ -263,7 +266,8 @@ function* dropSteps(db: Database, rows: readonly string[], apart: () => readonly
  * transaction: the rows get their old ids again as they stand now, with what was typed in them since, the person's
  * notes are pointed back at them, and the places the take-out dropped are put back. A row added under the copy since
  * keeps its id. Refused, with nothing written, when an old id is in the index again (another member restored the
- * row into the node meanwhile) or a new one isn't. Every mark of the old root goes, this take-out's and any older
+ * row into the node meanwhile) or a new one isn't. A restore's place in the Library goes, since the row had none there
+ * before it (`filed`). Every mark of the old root goes, this take-out's and any older
  * one's: the old ids are absent from the index, so every other mark of the row is stale already.
  */
 export function takeBack(ctx: Ctx, t: TakenOut): void {
@@ -292,6 +296,9 @@ export function takeBack(ctx: Ctx, t: TakenOut): void {
   )
   const place = statement(db, 'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)')
   for (const p of t.dropped ?? []) place.run(p.id, p.blockId, p.parentId, p.position, p.createdAt, p.isReference ? 1 : 0)
+  // A restore filed the row in the Library, where it had no place: the place goes, wherever it stands now, so the
+  // Trash holds the node's entry again and a redo takes the row out under the same new ids (`restoreTakesOut`).
+  if (t.filed !== undefined) statement(db, 'DELETE FROM placements WHERE id = ?').run(t.filed)
   unmarkTakenOut(db, t.node, t.root[0])
   ctx.requestOrgSync()
 }

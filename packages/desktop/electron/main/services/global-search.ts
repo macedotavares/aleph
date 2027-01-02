@@ -32,6 +32,7 @@ import { insideQuery, matchQuery, nearQuery, runQuery, startsQuery, type SearchS
 import { rankOneList } from './search-rank.js'
 import { planning } from './candidates.js'
 import { denser, walkNewest, type WalkedRow } from './newest-walk.js'
+import { outOfReach } from './unplaced-blocks.js'
 
 /** How many candidates the index hands over for each tier. */
 const CANDIDATES = 400
@@ -69,7 +70,7 @@ interface TextMatches {
  * rows a typo's neighbours find, and the rows holding a typed word inside
  * a longer one. Null for nothing typed.
  */
-function textMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet<string>): TextMatches | null {
+function textMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet<string>, left = outOfReach(ctx.db)): TextMatches | null {
   const typed = typedWords(query)
   if (typed.words.length === 0) return null
   const clause = scopeClause(scope, 'b.id')
@@ -79,10 +80,10 @@ function textMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet
     ctx.db
       .prepare(
         `SELECT b.id, b.content, b.kind, b.aliases FROM search_words f JOIN blocks b ON b.rowid = f.rowid
-          WHERE search_words MATCH ? AND b.id NOT IN (SELECT block_id FROM trash) ${clause}
+          WHERE search_words MATCH ? AND b.id NOT IN (SELECT block_id FROM trash) AND b.id NOT IN (SELECT value FROM json_each(?)) ${clause}
           ORDER BY bm25(search_words) LIMIT ${CANDIDATES}`,
       )
-      .all(match, ...args) as Found[]
+      .all(match, JSON.stringify([...left]), ...args) as Found[]
   // A tier whose match the index lists in more rows than a walk reads
   // (one letter, "de") takes its rows newest first by the walk, each tested
   // by the rule as `test` asks it: ranking them all read them all (E19).
@@ -90,7 +91,7 @@ function textMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet
   const find = (match: string | null, test?: (r: WalkedRow) => boolean): Found[] => {
     if (match === null) return []
     if (test === undefined || !denser(ctx.db, match, cap)) return ranked(match)
-    return walkNewest(ctx.db, (r) => (scope === undefined || scope.has(r.id)) && test(r), WALKED, cap) ?? ranked(match)
+    return walkNewest(ctx.db, (r) => (scope === undefined || scope.has(r.id)) && test(r), WALKED, cap, { skip: left }) ?? ranked(match)
   }
   const inRun = (r: WalkedRow) => holdsRun(r.text, typed.words) || holdsRun(r.names, typed.words) || holdsRun(r.note, typed.words)
   const everyWord = (r: WalkedRow) => matchesWords([...r.text, ...r.names, ...r.note], typed)
@@ -114,7 +115,7 @@ function textMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet
   // A node one of whose other names holds it (docs/plans/other-names.md).
   take(otherNamed.map((c) => c.id))
   // A tag whose name matches lists what carries it.
-  take(tagCarriers(ctx, query, scope))
+  take(tagCarriers(ctx, query, left, scope))
   if (ids.length < limit) take(find(matchQuery(typed, SCOPE), everyWord).map((c) => c.id))
   const near = new Map<string, string[]>()
   if (ids.length < limit) {
@@ -122,7 +123,7 @@ function textMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet
     const inside = typo === null ? insideQuery(ctx.db, typed, SCOPE) : null
     const query = typo?.query ?? inside
     // A word that common inside others names nothing: its rows stay out.
-    for (const c of query === null || denser(ctx.db, query, cap) ? [] : ranked(query)) {
+    for (const c of query === null || denser(ctx.db, query, cap, left) ? [] : ranked(query)) {
       if (seen.has(c.id)) continue
       near.set(c.id, typo === null ? [] : [...typo.near])
     }
@@ -132,7 +133,7 @@ function textMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet
 }
 
 /** The carriers of each tag whose name the rule finds what was typed in, live ones, up to the candidates' count. */
-function tagCarriers(ctx: Ctx, query: string, scope?: ReadonlySet<string>): string[] {
+function tagCarriers(ctx: Ctx, query: string, left: ReadonlySet<string>, scope?: ReadonlySet<string>): string[] {
   const names = ctx.db.prepare('SELECT DISTINCT tag FROM block_tags').pluck().all() as string[]
   const matching = rankByWords(names, query, (t) => t.replace(/_/g, ' ')).filter((r) => r.match !== null).map((r) => r.item)
   if (matching.length === 0) return []
@@ -141,11 +142,12 @@ function tagCarriers(ctx: Ctx, query: string, scope?: ReadonlySet<string>): stri
   return ctx.db
     .prepare(
       `SELECT DISTINCT bt.block_id FROM block_tags bt
-        WHERE bt.tag IN (SELECT value FROM json_each(?)) AND bt.block_id NOT IN (SELECT block_id FROM trash) ${clause}
+        WHERE bt.tag IN (SELECT value FROM json_each(?)) AND bt.block_id NOT IN (SELECT block_id FROM trash)
+          AND bt.block_id NOT IN (SELECT value FROM json_each(?)) ${clause}
         LIMIT ${CANDIDATES}`,
     )
     .pluck()
-    .all(JSON.stringify(matching), ...args) as string[]
+    .all(JSON.stringify(matching), JSON.stringify([...left]), ...args) as string[]
 }
 
 /** The rows found by what was typed may have meant, marked so (`BlockWithPlacement.near`). */
@@ -170,7 +172,7 @@ const NAME_POOL = 400
  * calendar's years, months and days and Date and Number values name nothing
  * here, as no search lists them.
  */
-export function namedFrom(ctx: Ctx, query: string, scope?: ReadonlySet<string>): string[] {
+export function namedFrom(ctx: Ctx, query: string, scope?: ReadonlySet<string>, left = outOfReach(ctx.db)): string[] {
   const typed = typedWords(query)
   const words = typed.words
   if (words.length === 0) return []
@@ -183,11 +185,11 @@ export function namedFrom(ctx: Ctx, query: string, scope?: ReadonlySet<string>):
       : (db
           .prepare(
             `SELECT b.id, b.content, b.kind, b.aliases FROM search_words f JOIN blocks b ON b.rowid = f.rowid
-              WHERE search_words MATCH ? AND b.id NOT IN (SELECT block_id FROM trash)
+              WHERE search_words MATCH ? AND b.id NOT IN (SELECT block_id FROM trash) AND b.id NOT IN (SELECT value FROM json_each(?))
                 AND b.id NOT IN (${CALENDAR_BLOCK_IDS_SQL}) AND ${notDateOrNumberValue('b')} ${clause}
               LIMIT ${NAME_POOL}`,
           )
-          .all(match, ...args) as Array<{ id: string; content: string; kind: BlockKind | null; aliases: string | null }>)
+          .all(match, JSON.stringify([...left]), ...args) as Array<{ id: string; content: string; kind: BlockKind | null; aliases: string | null }>)
   // Each block's shortest name the query starts, in words.
   const name = new Map<string, string[]>()
   const keep = (id: string, named: string[]) => {
@@ -251,14 +253,16 @@ const MIN_MEANING_CHARS = 3
  */
 export async function searchAll(ctx: Ctx, query: string, limit = 10, scope?: ReadonlySet<string>): Promise<BlockWithPlacement[]> {
   if (searchWords(query).length === 0) return []
-  const named = namedFrom(ctx, query, scope)
-  const rest = await mergedMatches(ctx, query, limit, scope)
+  // The rows of a shared node the outline holds nowhere would take the places of your own (#2450).
+  const left = outOfReach(ctx.db)
+  const named = namedFrom(ctx, query, scope, left)
+  const rest = await mergedMatches(ctx, query, limit, { scope, left })
   return withNear(searchRowsFor(ctx, [...new Set([...named, ...rest.ids])].slice(0, limit * 2)), rest.near).slice(0, limit)
 }
 
 /** The text search and the meaning index's blocks, best first: Cmd+F's list after its names. */
-async function mergedMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet<string>): Promise<{ ids: string[]; near: Map<string, string[]> }> {
-  const found = textMatches(ctx, query, 12, scope)
+async function mergedMatches(ctx: Ctx, query: string, limit: number, { scope, left }: { scope: ReadonlySet<string> | undefined; left: ReadonlySet<string> }): Promise<{ ids: string[]; near: Map<string, string[]> }> {
+  const found = textMatches(ctx, query, 12, scope, left)
   if (found === null) return { ids: [], near: new Map() }
   const near = found.near
   if (query.trim().length < MIN_MEANING_CHARS || ctx.semantic === undefined) return { ids: found.ids.slice(0, limit * 2), near }

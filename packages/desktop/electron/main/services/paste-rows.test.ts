@@ -12,6 +12,7 @@ import { writeSettingsToIndex } from '../workspace-settings.js'
 import type { SharedRoom } from '../db/shared-rows.js'
 import { takenOutIdOf } from '../sharing/kept-copy-id.js'
 import { moveHomeToShared } from './shared-home.js'
+import { theirsTrash } from './theirs-trash.js'
 import { asSharing } from './shared-guard.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -748,19 +749,24 @@ ${drawer(LIBRARY)}`
       // Its pin stays where it was: the paste moved the place the restore filed in the Library.
       expect(ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY 1').pluck().all(idOf(MAP))).toEqual([FAVORITES_BLOCK_ID, NOTES].sort())
 
-      undoPasteRows(ctx, pasted.receipt)
-      expect(has(ctx, idOf(MAP))).toBe(false)
-      expect(inTrash(ctx, MAP)).toBe(true)
-      expect(rowsUnder(ctx, NOTES)).toEqual([])
+      // Each undo puts the row back in the Trash as the node's entry, under its old id and in its old places, as the
+      // cut left it; each redo takes it out under the same new ids and moves it into the Notes again (backlog #2446).
+      const parents = (id: string): unknown[] => ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY 1').pluck().all(id)
+      let receipt = pasted.receipt
+      for (let round = 0; round < 2; round++) {
+        undoPasteRows(ctx, receipt)
+        expect(has(ctx, idOf(MAP))).toBe(false)
+        expect(inTrash(ctx, MAP)).toBe(true)
+        expect(rowsUnder(ctx, NOTES)).toEqual([])
+        expect(parents(MAP)).toEqual([FAVORITES_BLOCK_ID, FERRY].sort())
+        expect(theirsTrash(ctx.db, [TRIP]).get(MAP)).toBe(TRIP)
 
-      // The undo left the row in the Trash as the person's own, under its old id, as a Restore's undo leaves one: the
-      // redo's restore takes nothing out, and the receipt it answers keeps no take-out.
-      const again = redoPasteRows(ctx, pasted.receipt)
-      expect(rowsUnder(ctx, NOTES).map((r) => r[0])).toEqual([MAP])
-      expect(again.restored[0]?.takenOut).toBeUndefined()
-      undoPasteRows(ctx, again)
-      expect(inTrash(ctx, MAP)).toBe(true)
-      expect(rowsUnder(ctx, NOTES)).toEqual([])
+        receipt = redoPasteRows(ctx, receipt)
+        expect(rowsUnder(ctx, NOTES).map((r) => r[0])).toEqual([idOf(MAP)])
+        expect(receipt.restored[0]?.takenOut?.root).toEqual([MAP, idOf(MAP)])
+        expect(parents(idOf(MAP))).toEqual([FAVORITES_BLOCK_ID, NOTES].sort())
+        expect(has(ctx, MAP)).toBe(false)
+      }
     })
   })
 
