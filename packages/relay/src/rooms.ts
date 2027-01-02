@@ -6,7 +6,7 @@
 // kept past an invitation's life, a knock a grant or an answer settles, the records a
 // checkpoint covers) goes in that write's transaction, so no timer owns work.
 
-import { canonicalJson, checkControl, checkJoinAnswer, checkOwnerWrap, checkRecord, checkSigned, rosterOf } from '@aleph/identity'
+import { canonicalJson, checkControl, checkJoinAnswer, checkOwnerWrap, checkRecord, checkSigned, rosterOf, type PassedChecks } from '@aleph/identity'
 import {
   JOIN_REQUEST_PURPOSE,
   stampOf,
@@ -48,6 +48,8 @@ export interface RoomContext {
   instance?: RelayInstance
   /** Each room's roster at its last control document, worked out again when a document is added. Nothing a restart loses. */
   rosters: Map<PublicKeyHex, { controls: number; roster: Roster | null }>
+  /** The signatures of every room's log that passed, so that a document more in one is checked alone. Nothing a restart loses. */
+  passed: PassedChecks
   /** The rooms this run found a device ahead of, each logged once. */
   wentBack: Set<PublicKeyHex>
 }
@@ -99,7 +101,7 @@ export function rosterNow(ctx: RoomContext, row: RoomRow): Roster | null {
   const held = ctx.rosters.get(row.room)
   if (held?.controls === row.controls) return held.roster
   const docs = ctx.store.controls(row.room, 0).map((control) => parse(control.document))
-  const roster = rosterOf(row.room, docs, { removals: removalsFor(ctx, docs.map(signerPerson)) })
+  const roster = rosterOf(row.room, docs, { removals: removalsFor(ctx, docs.map(signerPerson)) }, ctx.passed)
   ctx.rosters.set(row.room, { controls: row.controls, roster })
   return roster
 }
@@ -193,6 +195,7 @@ const linkRoomOf = (ctx: RoomContext, row: RoomRow, roster: Roster | null): Link
   roster,
   docs: () => ctx.store.controls(row.room, 0).map((control) => parse(control.document) as RoomControl),
   limits: ctx.config.limits,
+  passed: ctx.passed,
 })
 
 /** Who may put a control document that passed its check: the owner for what the room's key signs, a member for their own leave, accept or wrap. */

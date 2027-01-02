@@ -2,6 +2,7 @@
 // upgrade at `/v1/relay` and runs a session for each connection. The instance attaches it when
 // `ALEPH_RELAY` is `on`, and `index.ts` runs it alone. This file is the package's entry.
 
+import { PassedChecks } from '@aleph/identity'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import { LINK_READ_PATH, RELAY_FRAME_BYTES, relayFrames, type RelayServerMessage } from '@aleph/shared'
 import { WebSocketServer, type RawData, type WebSocket } from './ws.js'
@@ -60,7 +61,15 @@ function textOf(data: RawData, isBinary: boolean): string | null {
  * the server and the store stay the caller's to close.
  */
 export function attachRelay(server: Server, { store, clock, log, config, address, instance, wait = timer }: Options): Relay {
-  const ctx: RoomContext = { store, config, clock, rosters: new Map(), wentBack: new Set(), ...(instance === undefined ? {} : { instance }) }
+  const ctx: RoomContext = {
+    store,
+    config,
+    clock,
+    rosters: new Map(),
+    passed: new PassedChecks(),
+    wentBack: new Set(),
+    ...(instance === undefined ? {} : { instance }),
+  }
   const sessions = new Set<Session>()
   const send = (socket: WebSocket, message: RelayServerMessage): void => {
     if (socket.readyState !== 1) return

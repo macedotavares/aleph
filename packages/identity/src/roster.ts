@@ -1,6 +1,7 @@
 import { ROOM_OPEN_PURPOSE, type LinkJoin, type PublicKeyHex, type RoomControl, type RoomOpen, type Roster } from '@aleph/shared'
 import { canonicalJson } from './canonical-json.js'
 import { joinHasLink } from './node-link.js'
+import { PassedChecks } from './passed-checks.js'
 import { joinStands, joinStays, rosterFrom, type JoinStay } from './roster-value.js'
 import { digestOf, isRecord } from './shapes.js'
 import { checkControl, type Known } from './shared-node.js'
@@ -14,11 +15,16 @@ export const joinIsValid = (docs: readonly RoomControl[], join: LinkJoin): boole
 export const staysByLink = (docs: readonly RoomControl[], person: PublicKeyHex): JoinStay[] => joinStays(docs, person, joinHasLink)
 
 /** Whether the roster reads `doc`, which it does once its check passes. */
-function counts(doc: unknown, room: PublicKeyHex, known: Known): doc is RoomControl {
+function counts(doc: unknown, room: PublicKeyHex, known: Known, passed: PassedChecks): doc is RoomControl {
+  // A wrap says nothing of who is a member, and a key made anew brings one for each of them.
+  if (!isRecord(doc) || doc.wrap !== undefined) return false
   // why: a join stays valid when the computer that signed it is removed later. Its person would otherwise lose the node
   // with an old computer, and couldn't sign again once the link was reset. The relay refuses a new one from such a device.
-  const check = checkControl(doc, room, isRecord(doc) && doc.join !== undefined ? { removals: [] } : known)
-  return check.ok && check.purpose !== ROOM_OPEN_PURPOSE
+  const removals = doc.join !== undefined ? [] : known.removals
+  return passed.passes(['control', room, JSON.stringify(removals), JSON.stringify(doc)], () => {
+    const check = checkControl(doc, room, { removals })
+    return check.ok && check.purpose !== ROOM_OPEN_PURPOSE
+  })
 }
 
 /**
@@ -43,13 +49,18 @@ function counts(doc: unknown, room: PublicKeyHex, known: Known): doc is RoomCont
  * edit, a member named with `view` may too, at the number they had.
  *
  * Members come owner first, then by the number of what makes them one, then by key.
+ *
+ * Whoever reads the same log again as it grows hands in `passed`, and each signature is then checked once.
  */
-export function rosterOf(room: PublicKeyHex, controls: readonly unknown[], known: Known): Roster | null {
+export function rosterOf(room: PublicKeyHex, controls: readonly unknown[], known: Known, passed = new PassedChecks()): Roster | null {
   const [first, ...rest] = controls
   const opened = checkControl(first, room, known)
   if (!opened.ok || opened.purpose !== ROOM_OPEN_PURPOSE) return null
-  const docs = rest.filter((doc): doc is RoomControl => counts(doc, room, known))
-  return rosterFrom(first as RoomOpen, docs, { hasLink: joinHasLink, digestOf: (doc) => digestOf(canonicalJson(doc)) })
+  const docs = rest.filter((doc): doc is RoomControl => counts(doc, room, known, passed))
+  return rosterFrom(first as RoomOpen, docs, {
+    hasLink: (join, link) => passed.passes(['link', link, JSON.stringify(join)], () => joinHasLink(join, link)),
+    digestOf: (doc) => digestOf(canonicalJson(doc)),
+  })
 }
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0

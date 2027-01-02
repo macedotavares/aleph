@@ -124,7 +124,7 @@ Showing 40 of 148, most imported first.
 
 ## packages/identity
 
-Showing 25 of 308, most imported first.
+Showing 25 of 309, most imported first.
 
 - `canonicalJson` (function) packages/identity/src/canonical-json.ts, 25 files
 - `isRecord` (function) packages/identity/src/signing-bytes.ts, 16 files
@@ -149,8 +149,8 @@ Showing 25 of 308, most imported first.
 - `removalOf` (const) packages/identity/src/vector-parties.ts, 6 files
 - `signProfile` (function) packages/identity/src/profile.ts, 6 files
 - `verifyStatement` (function) packages/identity/src/statements.ts, 6 files
+- `PassedChecks` (class) packages/identity/src/passed-checks.ts, 5 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
-- `answerFits` (function) packages/identity/src/roster-value.ts, 5 files
 
 ## packages/api
 

@@ -25,7 +25,7 @@
 // A checkpoint is its maker's word for who wrote what before it, so a member
 // who starts from one starts from its table.
 
-import { checkControl, checkRecord, openFrom, rosterOf, sealFor } from '@aleph/identity'
+import { checkControl, checkRecord, openFrom, rosterOf, sealFor, PassedChecks } from '@aleph/identity'
 import type { DeviceRemoval, PublicKeyHex, RecordRefusal, RoomControl, Roster, SignedChange } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
 import type { HeardControl } from './node-store.js'
@@ -65,6 +65,8 @@ export interface RoomKnown {
  */
 export class Rosters {
   private readonly held = new Map<string, Roster | null>()
+  /** The signatures of the log that passed, so that a document more is checked alone. */
+  private readonly passed = new PassedChecks()
 
   /** Forgets what was worked out: the log was set aside, and another takes its place. */
   clear(): void {
@@ -80,6 +82,7 @@ export class Rosters {
       room,
       controls.slice(0, count).map((heard) => heard.control),
       { removals: known },
+      this.passed,
     )
     if (this.held.size > 64) this.held.clear()
     this.held.set(key, roster)
@@ -108,7 +111,7 @@ export class Rosters {
     const key = `${controls.length}+${waiting.length}:${waiting.at(-1)?.sig ?? ''}:${known.map((removal) => removal.subject).join(',')}`
     const hit = this.held.get(key)
     if (hit !== undefined) return hit
-    const roster = rosterOf(room, [...controls.map((heard) => heard.control), ...waiting], { removals: known })
+    const roster = rosterOf(room, [...controls.map((heard) => heard.control), ...waiting], { removals: known }, this.passed)
     if (this.held.size > 64) this.held.clear()
     this.held.set(key, roster)
     return roster

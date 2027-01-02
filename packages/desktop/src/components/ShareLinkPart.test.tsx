@@ -142,6 +142,14 @@ describe('opening a node to its link', () => {
 })
 
 describe('an open link', () => {
+  it('says who came by it to everyone in the node, and offers only its owner to change that', async () => {
+    const fake = fakeSharing()
+    fake.nodes = [node({ link: 'link-edit', you: BEA_PERSON, members: [ANA, { ...BEA_VIEWS, role: 'edit' }, CAI] })]
+    await show(shareTrip)
+    expect(text()).toContain('Cai Reis · Came by the link')
+    expect(screen.queryByRole('combobox', { name: 'Everyone else' })).toBeNull()
+  })
+
   it('says what it gives, who came by it, and who can edit because of it', async () => {
     const fake = fakeSharing()
     fake.nodes = [open([ANA, CAI, BEA_VIEWS])]

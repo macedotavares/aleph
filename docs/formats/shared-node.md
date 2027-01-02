@@ -1115,6 +1115,13 @@ The limits, unless the operator sets others:
 | One request to join, or one answer              | 4 KiB      | `knock-too-large`      |
 | Rooms of one owner                              | 100        | `too-many-rooms`       |
 
+The number of people by one link was measured on 2027-01-02, on a laptop with an M-series
+processor. At 500, a join takes the relay 10 ms, and reading the whole log for the first time
+after a start 80 ms. A new key for everyone takes the owner's computer about 270 ms to seal, and
+445 KB of the room, which holds about 145 of them. At 2,000, a new key takes over a second and
+1.8 MB, and a room holds 36. So an operator who raises the limit raises the room's with it. The
+relay remembers which signatures of a log passed, so that a join has only its own checked.
+
 The other refusals are `unknown-room`, `room-exists`, `not-allowed`, `not-editor`,
 `bad-document`, `bad-hello`, `bad-protocol`, `no-hello`, `bad-covers`, `no-knock`, `stale-epoch`,
 `stale-turn`, `more-joined`, `already-member`,

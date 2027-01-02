@@ -3,7 +3,7 @@
 // refusal's code and sentence, or null. Who is a member stays the roster's to say, so a join is judged by what the
 // roster makes of it.
 
-import { answerFits, joinHasLink, joinIsValid, rosterOf } from '@aleph/identity'
+import { answerFits, joinHasLink, joinIsValid, rosterOf, type PassedChecks } from '@aleph/identity'
 import type { LinkAnswer, LinkJoin, NodeAudienceDoc, RelayErrorCode, RelayLimits, RoomControl, Roster } from '@aleph/shared'
 
 export type LinkRefusal = readonly [code: RelayErrorCode, message: string]
@@ -13,6 +13,8 @@ export interface LinkRoom {
   roster: Roster | null
   docs: () => readonly RoomControl[]
   limits: RelayLimits
+  /** The signatures of the log that passed before. */
+  passed: PassedChecks
 }
 
 export const isJoin = (doc: unknown): doc is LinkJoin => typeof doc === 'object' && doc !== null && 'join' in doc
@@ -34,7 +36,7 @@ export function audienceRefusal({ roster, docs }: LinkRoom, doc: NodeAudienceDoc
 }
 
 /** Someone joins with the link that lets whoever has it edit now, who is no member and whom this opening hasn't lost already. */
-export function joinRefusal({ roster, docs, limits }: LinkRoom, doc: LinkJoin): LinkRefusal | null {
+export function joinRefusal({ roster, docs, limits, passed }: LinkRoom, doc: LinkJoin): LinkRefusal | null {
   const { person, turn } = doc.join
   const audience = roster?.audience
   if (isMember(roster, person)) return ['already-member', 'The person is a member already.']
@@ -43,7 +45,7 @@ export function joinRefusal({ roster, docs, limits }: LinkRoom, doc: LinkJoin): 
   if (!joinHasLink(doc, audience.link.public)) return ['bad-document', 'The link’s signature fails.']
   const log = docs()
   if (joinsIn(log, turn) >= limits.joined) return ['too-many-joined', `At most ${limits.joined} people join by one link here.`]
-  const after = rosterOf(doc.join.room, [...log, doc], { removals: [] })
+  const after = rosterOf(doc.join.room, [...log, doc], { removals: [] }, passed)
   return isMember(after, person) ? null : ['not-allowed', 'The person’s place by this link has ended.']
 }
 
