@@ -29,7 +29,7 @@ import { ConfirmDialog } from './ConfirmDialog.js'
 import { PersonLine } from './PersonLine.js'
 import { ShareAddPerson } from './ShareAddPerson.js'
 import { ShareInside } from './ShareInside.js'
-import { SharingField } from './SharingField.js'
+import { IdentityError, WordsField } from './settings/PassphraseDialog.js'
 
 /** What someone may do in the node, for its owner to choose. */
 function RoleChoice({ share, person, name, role }: { share: ShareWindow; person: PublicKeyHex; name: string; role: MemberRole }) {
@@ -106,7 +106,7 @@ function ShareBody({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
       <p>{SHARE_SENTENCE}</p>
       {share.needsName && (
         <div className="identity-fields">
-          <SharingField label={NAME_LABEL} value={share.draft} onChange={share.setDraft} onEnter={share.shareAll} autoFocus />
+          <WordsField label={NAME_LABEL} value={share.draft} onChange={share.setDraft} onEnter={share.shareAll} />
         </div>
       )}
       {share.add !== null && <ShareAddPerson add={share.add} disabled={share.addDisabled} autoFocus={!share.needsName} onDone={share.shareAll} />}
@@ -117,11 +117,7 @@ function ShareBody({ share, nodeId }: { share: ShareWindow; nodeId: string }) {
           {share.line}
         </p>
       )}
-      {share.failure !== null && (
-        <p key={share.failure} className="identity-error" role="alert">
-          {share.failure}
-        </p>
-      )}
+      <IdentityError text={share.failure} />
     </>
   )
 }
