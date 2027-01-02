@@ -16,6 +16,7 @@ import {
 } from '@aleph/shared'
 import { markOf } from '../services/published-mark.js'
 import { compareInUnits } from './diff.js'
+import { mentionChanges } from './mention-changes.js'
 import { nodeName } from './node-name.js'
 import { readNode } from './plan.js'
 import { membersOf, type Sender } from './send.js'
@@ -64,8 +65,13 @@ export async function publishPlan(on: Sender, root: string, known: Known): Promi
   const { bodies, members, mentions, files, apart, heldBack } = read.value
   const owner = { domain, author: on.author }
   const heldElsewhere = (id: string): boolean => rootsHolding(on.db, owner, id).some((other) => other !== root)
-  const { counts } = await compareInUnits(bodies, receipts, [...readMembers(on.db, root), ...heldBack], heldElsewhere, on.removed ?? (() => false))
+  const { send, counts } = await compareInUnits(bodies, receipts, [...readMembers(on.db, root), ...heldBack], heldElsewhere, on.removed ?? (() => false))
   const row = readRoot(on.db, root)
+  const ctx = on.getCtx()
+  const byMention =
+    ctx === null || row === null
+      ? { rows: 0, opened: [], closed: [] }
+      : await mentionChanges({ ctx, root, author: on.author, members: new Set(members), isPublished }, send, receipts)
   const within = rootsHolding(on.db, owner, root).find((other) => other !== root)
   const { account } = known
   const takenDown = takenDownHere(on, owner, root)
@@ -82,6 +88,7 @@ export async function publishPlan(on: Sender, root: string, known: Known): Promi
       fresh: counts.fresh,
       changed: counts.changed,
       gone: counts.gone,
+      byMention: { rows: byMention.rows, opened: named(byMention.opened), closed: named(byMention.closed) },
       mentions: named(mentions),
       files: named(files),
       apart: named(apart),

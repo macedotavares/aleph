@@ -6,7 +6,8 @@
 //   no one      what that means; for a node that was public, what goes with the press
 //   waiting     how many nodes become public, where, signed by whom, and what readers don't get
 //   in step     the address, Copy link, Open in browser, and that readers have the latest
-//   behind      what is new, changed and gone, with Release changes and Release quietly
+//   behind      what is new, changed and gone, and which mentions became links or lead nowhere,
+//               with Release changes and Release quietly
 //   taken down  who took it down and when, what its operator wrote, and that it waits for them
 //   going out   "Releasing 12 of 40 nodes…" and the bar; the window's Stop ends it
 //   refused     the line of the refusal, under any of these
@@ -77,7 +78,9 @@ function Released({ everyone, plan, disabled }: { everyone: Everyone; plan: Publ
       {plan.address !== null && <Address address={plan.address} />}
       <Lines
         of={[
-          behind ? EVERYONE.changes(plan) : plan.state === 'in-step' ? EVERYONE.inStep : null,
+          behind ? EVERYONE.changes({ ...plan, changed: plan.changed - plan.byMention.rows }) : plan.state === 'in-step' ? EVERYONE.inStep : null,
+          behind ? EVERYONE.opened(plan.byMention.opened) : null,
+          behind ? EVERYONE.closed(plan.byMention.closed) : null,
           plan.reachable ? null : EVERYONE.outOfDate(plan.account?.domain ?? everyone.view.accounts[0]?.domain ?? everyone.view.defaultInstance),
           ...(behind ? leftOut(plan) : []),
           behind ? EVERYONE.quietly : null,

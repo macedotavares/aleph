@@ -97,6 +97,15 @@ describe('the sentences with counts', () => {
     expect(said(1200, 0, 0)).toBe('Since your last release, 1,200 nodes changed.')
   })
 
+  it('says which mentions became links, and which lead nowhere', () => {
+    const { opened, closed } = words.EVERYONE
+    expect([opened({ count: 0, labels: [] }), closed({ count: 0, labels: [] })]).toEqual([null, null])
+    expect(opened({ count: 2, labels: ['Kimchi', 'Sourdough'] })).toBe('Kimchi and Sourdough are public now, so their mentions become links when you release.')
+    expect(closed({ count: 4, labels: ['Kimchi', 'Sourdough', 'Salt'] })).toBe(
+      'Kimchi, Sourdough and 2 more are no longer public, so their links lead nowhere until you release.',
+    )
+  })
+
   it('names up to three, and past three names two and counts the rest', () => {
     const said = (count: number, labels: string[]) => words.EVERYONE.mentions({ count, labels })
     expect(said(0, [])).toBeNull()
@@ -212,6 +221,8 @@ function everyString(): string[] {
     words.EVERYONE.apart({ count: 2, labels: ['Trip', 'Budget'] }) ?? '',
     words.EVERYONE.within('Books'),
     words.EVERYONE.changes({ changed: 2, fresh: 2, gone: 2 }) ?? '',
+    words.EVERYONE.opened({ count: 1, labels: ['Kimchi'] }) ?? '',
+    words.EVERYONE.closed({ count: 1, labels: ['Kimchi'] }) ?? '',
     words.EVERYONE.outOfDate('instance.test'),
     words.EVERYONE.sending(1, 2),
     words.TAKE_DOWN.title('Reading list'),

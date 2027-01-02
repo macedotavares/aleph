@@ -27,7 +27,7 @@ export interface Compared {
 export const stampedAt = (body: PublishedBlock, stamp: string): PublishedBlock => ({ ...body, published_at: stamp })
 
 /** `body` as the instance holds it when nothing public in it differs: with both of the receipt's times. */
-const heldAs = (body: PublishedBlock, held: Receipt): PublishedBlock => ({ ...stampedAt(body, held.publishedAt), updated_at: held.updatedAt })
+export const heldAs = (body: PublishedBlock, held: Receipt): PublishedBlock => ({ ...stampedAt(body, held.publishedAt), updated_at: held.updatedAt })
 
 /**
  * Section 4.5's table for `bodies`, the node's as the walk read them, against

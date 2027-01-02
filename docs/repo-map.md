@@ -14,7 +14,7 @@ Showing 50 of 1385, most imported first.
 - `present` (function) packages/shared/src/present.ts, 303 files
 - `now` (function) packages/shared/src/clock.ts, 142 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 117 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 111 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 112 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 110 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 92 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 60 files
@@ -140,6 +140,7 @@ Showing 25 of 172, most imported first.
 - `verifyStatement` (function) packages/identity/src/statements.ts, 6 files
 - `Secret` (class) packages/identity/src/secret.ts, 5 files
 - `makeProfile` (function) packages/identity/src/profile.ts, 5 files
+- `publishedBlock` (function) packages/identity/src/signed-block.ts, 5 files
 - `signBytes` (function) packages/identity/src/keys.ts, 5 files
 - `signProfile` (function) packages/identity/src/profile.ts, 5 files
 - `NONCE_BYTES` (const) packages/identity/src/box.ts, 4 files
@@ -150,7 +151,6 @@ Showing 25 of 172, most imported first.
 - `keys` (const) packages/identity/src/vector-parties.ts, 4 files
 - `makeDeviceStatement` (function) packages/identity/src/statements.ts, 4 files
 - `proofOf` (const) packages/identity/src/vector-parties.ts, 4 files
-- `publishedBlock` (function) packages/identity/src/signed-block.ts, 4 files
 
 ## packages/api
 
@@ -219,10 +219,10 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2774, most imported first.
+Showing 60 of 2776, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 211 files
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 200 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 201 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 70 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 22 files
 - `assertNotShared` (function) packages/desktop/electron/main/services/shared-guard.ts, 20 files
