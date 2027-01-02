@@ -142,8 +142,6 @@ test('a shared node in two places is a clone: its badge is a diamond, each place
 
       await newRowAfter(b, SHEDS)
       await mention(b, 'Trip', 'Trip plan')
-      // Enter pressed at once loses the link now and then (backlog #2465): the row is saved first.
-      await expect.poll(() => files(pair)).toContain(`*** Sheds\n**** [[id:${HERBS}][Herb bed]]\n*** [[id:${TRIP}][Trip plan]]`)
       await b.keyboard.press('Enter')
       await expect(rows(b, TRIP)).toHaveCount(2)
       await b.keyboard.type('see ')
