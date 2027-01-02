@@ -100,15 +100,17 @@ const RIM = 6.4
 /** The least a folded row's disc stands apart from the page, in OKLab: what its own rows' disc does, and a little less. */
 const SEEN = 0.03
 
-/** Puts the caret in the row `id` and folds it, or opens it, by the keyboard, then leaves it. */
+/** Puts the caret in the row `id` and folds it, or opens it, by the keyboard, then leaves it. One already so is left alone: asked again, it rings its bell, which shakes it. */
 async function fold(page: Page, id: string, how: 'fold' | 'open'): Promise<void> {
   const row = rows(page, id).first()
+  const folded = row.locator('.outline-item-bullet[data-collapsed]')
+  if ((await folded.count()) === (how === 'fold' ? 1 : 0)) return
   const pill = row.locator('.clone-pill')
   await ((await pill.count()) > 0 ? pill.dblclick() : row.locator('.block-editor-input').click())
   await page.keyboard.press(how === 'fold' ? 'ControlOrMeta+ArrowUp' : 'ControlOrMeta+ArrowDown')
   await leave(page)
   await page.mouse.move(0, 0)
-  await expect(row.locator('.outline-item-bullet[data-collapsed]')).toHaveCount(how === 'fold' ? 1 : 0)
+  await expect(folded).toHaveCount(how === 'fold' ? 1 : 0)
   await expect.poll(() => row.locator('.outline-item-bullet').evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
 }
 
@@ -140,6 +142,8 @@ test('a shared node in two places is a clone: its badge is a diamond, each place
 
       await newRowAfter(b, SHEDS)
       await mention(b, 'Trip', 'Trip plan')
+      // Enter pressed at once loses the link now and then (backlog #2465): the row is saved first.
+      await expect.poll(() => files(pair)).toContain(`*** Sheds\n**** [[id:${HERBS}][Herb bed]]\n*** [[id:${TRIP}][Trip plan]]`)
       await b.keyboard.press('Enter')
       await expect(rows(b, TRIP)).toHaveCount(2)
       await b.keyboard.type('see ')
