@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { INDEX_VERSION, IndexVersionMismatch, openDatabase } from './index.js'
-import { isTakenOut, markTakenOut, setSharedRoom, takenOutTrash, unmarkTakenOut, type SharedRoom } from './shared-rows.js'
+import { dropMark, isTakenOut, markTakenOut, marksOf, setSharedRoom, stampMark, takenOutTrash, unmarkTakenOut, type SharedRoom } from './shared-rows.js'
 import { v51 } from './migrations/v51.js'
 import { v68 } from './migrations/v68.js'
 import { v74 } from './migrations/v74.js'
@@ -21,6 +21,8 @@ import { v81 } from './migrations/v81.js'
 import { v82 } from './migrations/v82.js'
 import { v83 } from './migrations/v83.js'
 import { v84 } from './migrations/v84.js'
+import { v85 } from './migrations/v85.js'
+import { v86 } from './migrations/v86.js'
 import { outsideMarkOf, recordOutsideMarks } from '../org-file-state.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
@@ -273,19 +275,53 @@ describe('v82, the rows moved out of a shared node', () => {
       db.close()
     })
   })
+})
 
-  it('keeps one mark for each node and row, says which node it names, names those the Trash holds at their root, and takes one away', () => {
+// A mark is an entry of its own, with room for where the row left (docs/plans/taken-out-marks.md): v85 makes the table
+// again, keyed by the node, the row and the take-out's id.
+describe('v85, each take-out’s mark an entry of its own', () => {
+  it('makes the table again, empty, over v82’s rows', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE shared_taken_out')
+      db.transaction(() => {
+        v82(db)
+      })()
+      db.prepare('INSERT INTO shared_taken_out (node_id, block_id, taken_at) VALUES (?, ?, ?)').run('n1', 'ferry', 1)
+      db.transaction(() => {
+        v85(db)
+      })()
+      expect(db.prepare('SELECT count(*) FROM shared_taken_out').pluck().get()).toBe(0)
+      expect(db.prepare("SELECT name FROM pragma_table_info('shared_taken_out') ORDER BY cid").pluck().all()).toEqual([
+        'node_id',
+        'block_id',
+        'id',
+        'taken_at',
+        'point',
+      ])
+      db.close()
+    })
+  })
+
+  it('keeps an entry for each take-out, says which node it names, names each row the Trash holds at its root once, and takes a row’s marks away', () => {
     withDir((dir) => {
       const db = openDatabase(dir)
       markTakenOut(db, 'n1', 'ferry', 1)
       markTakenOut(db, 'n1', 'ferry', 2)
       markTakenOut(db, 'n1', 'maps', 3)
       markTakenOut(db, 'n2', 'pack', 4)
-      expect(db.prepare('SELECT node_id, block_id, taken_at FROM shared_taken_out ORDER BY node_id, block_id').all()).toEqual([
-        { node_id: 'n1', block_id: 'ferry', taken_at: 2 },
-        { node_id: 'n1', block_id: 'maps', taken_at: 3 },
-        { node_id: 'n2', block_id: 'pack', taken_at: 4 },
+      const ferry = db
+        .prepare("SELECT id, taken_at, point FROM shared_taken_out WHERE node_id = 'n1' AND block_id = 'ferry' ORDER BY taken_at")
+        .all() as Array<{
+        id: string
+        taken_at: number
+        point: string | null
+      }>
+      expect(ferry.map((m) => [m.taken_at, m.point])).toEqual([
+        [1, null],
+        [2, null],
       ])
+      expect(new Set(ferry.map((m) => m.id)).size).toBe(2)
       // A mark is read by its node and its row: the pack is marked for the second node alone.
       expect([isTakenOut(db, 'n1', 'ferry'), isTakenOut(db, 'n2', 'pack'), isTakenOut(db, 'n1', 'pack'), isTakenOut(db, 'n1', 'call')]).toEqual([
         true,
@@ -301,6 +337,41 @@ describe('v82, the rows moved out of a shared node', () => {
       unmarkTakenOut(db, 'n1', 'ferry')
       expect([isTakenOut(db, 'n1', 'ferry'), isTakenOut(db, 'n1', 'maps')]).toEqual([false, true])
       expect(takenOutTrash(db)).toEqual([])
+      db.close()
+    })
+  })
+
+  it('reads the marks with no point always and the stamped ones when asked for, and stamps and drops one entry alone', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      markTakenOut(db, 'n1', 'ferry', 1)
+      markTakenOut(db, 'n1', 'ferry', 2)
+      markTakenOut(db, 'n1', 'maps', 3)
+      markTakenOut(db, 'n2', 'ferry', 4)
+      const all = () => db.prepare('SELECT node_id, block_id, taken_at, point FROM shared_taken_out ORDER BY taken_at').raw().all()
+      const idAt = (at: number) => db.prepare('SELECT id FROM shared_taken_out WHERE taken_at = ?').pluck().get(at) as string
+      const read = (rows: readonly string[] | null) =>
+        marksOf(db, 'n1', rows)
+          .map((m) => `${m.block_id} ${m.point ?? '-'}`)
+          .sort()
+      stampMark(db, 'n1', 'ferry', idAt(1), 'p1')
+      stampMark(db, 'n1', 'maps', idAt(3), 'p3')
+      expect(all()).toEqual([
+        ['n1', 'ferry', 1, 'p1'],
+        ['n1', 'ferry', 2, null],
+        ['n1', 'maps', 3, 'p3'],
+        ['n2', 'ferry', 4, null],
+      ])
+      expect(read(null)).toEqual(['ferry -', 'ferry p1', 'maps p3'])
+      expect(read([])).toEqual(['ferry -'])
+      expect(read(['maps'])).toEqual(['ferry -', 'maps p3'])
+      expect(marksOf(db, 'n1', ['maps']).find((m) => m.block_id === 'maps')?.id).toBe(idAt(3))
+      dropMark(db, 'n1', 'ferry', idAt(1))
+      expect(all()).toEqual([
+        ['n1', 'ferry', 2, null],
+        ['n1', 'maps', 3, 'p3'],
+        ['n2', 'ferry', 4, null],
+      ])
       db.close()
     })
   })
@@ -350,6 +421,23 @@ describe('v84, the labels that wait for a rename to end', () => {
       expect(db.prepare('SELECT id, from_text, scope, up_to FROM labels_waiting').all()).toEqual([
         { id: 'b1', from_text: 'Trip plan', scope: 'own', up_to: 'Trip plan, May' },
       ])
+      db.close()
+    })
+  })
+})
+
+// The Trash's entries of a shared node that wait for its rows after a rebuild (#2287): v86 makes the table, one entry a row.
+describe('v86, the entries of a shared node that wait', () => {
+  it('makes the table empty, and keeps one entry for each row at the Trash’s root', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec('DROP TABLE shared_trash_waiting')
+      db.transaction(() => {
+        v86(db)
+      })()
+      const put = db.prepare('INSERT OR REPLACE INTO shared_trash_waiting (node_id, root_id, entry) VALUES (?, ?, ?)')
+      for (const entry of ['{}', '{"trash":[]}']) put.run('n1', 'b1', entry)
+      expect(db.prepare('SELECT * FROM shared_trash_waiting').all()).toEqual([{ node_id: 'n1', root_id: 'b1', entry: '{"trash":[]}' }])
       db.close()
     })
   })

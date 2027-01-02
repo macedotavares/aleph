@@ -10,9 +10,12 @@
 // shared with her again arrives as a new share beside the copy (backlog #2346), which waits for her word where she was taken
 // out and shared with again while her Aleph was quit (docs/plans/accepted-stay.md, backlog #2399). Every name is invented.
 
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { present, type HandleAnswer } from '@aleph/shared'
+import { invokeIn } from '../test-support/in-app.js'
 import { NOT_ACCEPTED_YET } from '../src/lib/sharing-words.js'
 import { NARROW, buttonOf, countOf, dialogOf, firstShare, group, member, squeezedRows, widen, withStand, type Stand } from './network-support.js'
 import {
@@ -20,6 +23,7 @@ import {
   ANA_TREE,
   BEA,
   BEA_TREE,
+  CALL,
   CAMPING,
   FERRY,
   MAIN,
@@ -46,6 +50,8 @@ import { gotoSection, workspaceText, type Workspace } from './workspace.js'
 
 /** Bea's own "Garden jobs", which her Notebook holds as it starts. */
 const GARDEN = '7b000000-0000-4000-8000-000000000001'
+/** The row of the trip plan Ana deletes. */
+const CALL_TEXT = 'Call the harbour office'
 const ENDED = 'Trip plan is no longer shared with you.'
 const ENDED_WITH_COPY = `${ENDED} Your copy is now your own node.`
 
@@ -417,6 +423,43 @@ test.describe('sharing with a person', () => {
       await gotoSection(b, 'Library')
       await expect(b.locator(`${MAIN} .outline-item-row`, { hasText: 'Trip plan' })).toHaveCount(0)
       expect(workspaceText(beas.dir)).not.toContain('Trip plan')
+    })
+  })
+
+  test('Bea, who only opened it, finds the row Ana deletes in her Trash with none of its text in her folder, and keeps nothing when Ana stops sharing it', async () => {
+    await withStand(async (stand) => {
+      const { anas, beas } = await sharedByHandle(stand)
+      const [a, b] = [anas.page, beas.page]
+      const trashFile = (): string => {
+        const path = join(beas.dir, '.aleph', 'trash.org')
+        return existsSync(path) ? readFileSync(path, 'utf8') : ''
+      }
+      await invokeIn(a, 'trash_block', { blockId: CALL })
+      await gotoSection(b, 'Trash')
+      const entry = b.locator('.trash-entry', { hasText: CALL_TEXT })
+      await expect(entry.locator('.trash-entry-line')).toContainText('Trip plan', { timeout: 30_000 })
+
+      // A save of Bea's own, which writes her trash file with the rest: the row stays out of it.
+      await gotoSection(b, 'Notebook')
+      await typeAt(b, GARDEN, 0, 'Weekly: ')
+      await expect.poll(() => workspaceText(beas.dir), { timeout: 15_000 }).toContain('Weekly: Garden jobs')
+      expect(trashFile()).not.toContain(CALL_TEXT)
+      expect(workspaceText(beas.dir)).not.toContain(CALL_TEXT)
+
+      await openShareWindow(a)
+      await dialogOf(a).getByRole('button', { name: 'Stop sharing…' }).click()
+      await dialogOf(a).getByRole('button', { name: 'Stop sharing', exact: true }).click()
+      const told = b.locator('.toast', { hasText: ENDED })
+      await expect(told).toHaveText(ENDED, { timeout: 30_000 })
+      await expect(told.locator('button')).toHaveCount(0)
+      await gotoSection(b, 'Trash')
+      await expect(entry).toHaveCount(0)
+      await gotoSection(b, 'Library')
+      await expect(b.locator(`${MAIN} .outline-item-row`, { hasText: 'Trip plan' })).toHaveCount(0)
+      for (const words of ['Trip plan', CALL_TEXT]) {
+        expect(workspaceText(beas.dir)).not.toContain(words)
+        expect(trashFile()).not.toContain(words)
+      }
     })
   })
 

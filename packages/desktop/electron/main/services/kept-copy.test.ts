@@ -172,9 +172,23 @@ describe('keptByIndex', () => {
     expect(asked(() => addPropertyValue(ctx, { id: fieldRowId(NOTES, price), blockId: NOTES, propertyId: price }, 'Book the ferry', FERRY))).toBe(true)
     expect(asked(() => searchNaming(FERRY))).toBe(true)
     expect(asked(() => trailTo(FERRY))).toBe(true)
-    // A row she sent to the Trash from the node keeps its place under the node's row: dropped, it would have no parent.
+    // A row in the Trash keeps nothing: the ending takes it with the node (#2287).
     expect(
       asked(() => {
+        trashBlock(ctx, MAP)
+      }),
+    ).toBe(false)
+    // Nor does what such a row says of the node's other rows: it is the node's, and no note of hers.
+    expect(
+      asked(() => {
+        asSharing(db, () => updateBlock(ctx, MAP, `For [[id:${BAGS}][Pack the bags]]`, null))
+        trashBlock(ctx, MAP)
+      }),
+    ).toBe(false)
+    // A note of hers that links to it does.
+    expect(
+      asked(() => {
+        updateBlock(ctx, NOTES, `Notes on [[id:${MAP}][The harbour map]]`, null)
         trashBlock(ctx, MAP)
       }),
     ).toBe(true)

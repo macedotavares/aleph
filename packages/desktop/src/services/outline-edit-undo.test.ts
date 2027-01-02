@@ -6,11 +6,13 @@
 // stand-in that answers or refuses, and the landing a spy bridge.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { OutlineEdit, OutlineOp, TakenOut } from '@aleph/shared'
+import type { BlockWithPlacement, OutlineEdit, OutlineOp, TakenOut } from '@aleph/shared'
+import { recordingService, type Recorder } from '../../test-support/recording-service.js'
+import { blockRow } from '../../test-support/block-rows.js'
 import { setBumpBridge, type LandingBridge } from './data-version-bridge.js'
 import { historyStore } from './history/history-store.js'
 import { editAtKey } from './outline-edit.js'
-import { takenBackLanded } from './taken-out-rows.js'
+import { resolveRow, takenBackLanded } from './taken-out-rows.js'
 
 const mocks = vi.hoisted(() => ({ apply: vi.fn(), bell: vi.fn() }))
 vi.mock('./local-data-service.js', () => ({ rawLocalDataService: { applyOutlineEdit: mocks.apply } }))
@@ -25,7 +27,7 @@ const swap: OutlineOp = {
   to: { parentId: 'home', position: 'a05' },
 }
 
-let bridge: LandingBridge & { landEdit: ReturnType<typeof vi.fn>; settleEdit: ReturnType<typeof vi.fn> }
+let bridge: LandingBridge & { landEdit: ReturnType<typeof vi.fn>; settleEdit: ReturnType<typeof vi.fn>; editRows: ReturnType<typeof vi.fn> }
 
 /** Each edit the stand-in main process was sent, as its ops. */
 const sent = (): OutlineOp[][] => mocks.apply.mock.calls.map((call) => (call[0] as OutlineEdit).ops)
@@ -40,7 +42,7 @@ beforeEach(() => {
     notify: vi.fn<LandingBridge['notify']>(),
     landEdit: vi.fn(() => 7),
     settleEdit: vi.fn<LandingBridge['settleEdit']>(),
-    editRows: vi.fn(() => undefined),
+    editRows: vi.fn((): ReadonlyMap<string, BlockWithPlacement> | undefined => undefined),
     shownList: () => undefined,
   }
   setBumpBridge(bridge)
@@ -174,5 +176,51 @@ describe('an undo of a move that took its row out of a shared node, refused', ()
     await historyStore.undo()
     await flush()
     expect(mocks.bell).toHaveBeenCalledWith(row)
+  })
+})
+
+// Bea deleted "Call the harbour office" from Ana's Trip plan at the key, and Ana sent the row it stood under to the
+// Trash since: the delete's undo at the key restores the row with its place in the node gone, so the main process
+// brings it back in Bea's Library under ids of its own, and answers the take-out.
+describe('an undo at the key of a delete whose row comes back under ids of its own', () => {
+  const CALL = '0190c000-0000-7000-8000-000000000004'
+  const CALL_OWN = '0190c000-0000-7000-8000-0000000000a4'
+  const del: OutlineOp = { kind: 'trash', blockId: CALL, placementId: `p-${CALL}`, parentId: 'ferry' }
+  const taken: TakenOut = {
+    node: 'trip',
+    root: [CALL, CALL_OWN],
+    place: [`p-${CALL}`, 'p-call-own'],
+    blocks: [[CALL, CALL_OWN]],
+    places: [[`p-${CALL}`, 'p-call-own']],
+    others: [],
+    unwrapped: null,
+  }
+  const row = blockRow(CALL, { content: 'Call the harbour office', parentId: 'ferry', position: 'a3' })
+  let recorder: Recorder
+
+  beforeEach(() => {
+    bridge.editRows.mockReturnValue(new Map([[row.placement.id, row]]))
+    recorder = recordingService()
+    historyStore.setRawService(recorder.service)
+  })
+  afterEach(() => {
+    takenBackLanded(taken)
+  })
+
+  it('keeps the row under its new id with no bell, reads its lists again, and its redo sends the row to the Trash with the take-out', async () => {
+    editAtKey({ label: 'delete', edit: { ops: [del] }, primaryBlockId: CALL })
+    await flush()
+    mocks.apply.mockResolvedValueOnce({ receipts: [taken] })
+    await historyStore.undo()
+    await flush()
+    expect(sent().at(-1)).toEqual([{ kind: 'restore', blockId: CALL, placementId: `p-${CALL}`, parentId: 'ferry', position: 'a3' }])
+    expect(mocks.bell).not.toHaveBeenCalled()
+    // What the window landed reads again, so the row shows where the main process put it.
+    expect(bridge.settleEdit).toHaveBeenLastCalledWith(7, false)
+    expect(resolveRow(CALL)).toBe(CALL_OWN)
+    expect(historyStore.hasRedo()).toBe(true)
+
+    await historyStore.redo()
+    expect(recorder.calls.filter((c) => c.method === 'trashBlock').at(-1)?.args).toEqual([CALL_OWN, taken])
   })
 })

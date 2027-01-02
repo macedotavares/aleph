@@ -946,12 +946,12 @@ export async function deleteRenderings(placementIds: string[]): Promise<Array<De
 }
 
 /** Several blocks to the trash, and back, in one call each: a selection's Delete redone and undone. */
-export async function trashBlocks(blockIds: string[]): Promise<void> {
-  return invoke<undefined>('trash_blocks', { blockIds })
+export async function trashBlocks(blockIds: string[], takeBack?: TakenOut[]): Promise<void> {
+  return invoke<undefined>('trash_blocks', { blockIds, ...(takeBack === undefined || takeBack.length === 0 ? {} : { takeBack }) })
 }
 
-export async function restoreBlocks(blockIds: string[]): Promise<void> {
-  return invoke<undefined>('restore_blocks', { blockIds })
+export async function restoreBlocks(blockIds: string[]): Promise<TakenOut[]> {
+  return invoke<TakenOut[]>('restore_blocks', { blockIds })
 }
 
 export async function deleteRendering(placementId: string): Promise<DeletedRendering> {

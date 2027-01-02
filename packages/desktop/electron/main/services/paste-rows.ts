@@ -32,6 +32,7 @@ import {
   type PastedRows,
   type PasteTarget,
   type RowsClipboardPayload,
+  type TakenOut,
 } from '@aleph/shared'
 import {
   parseFragment,
@@ -52,6 +53,7 @@ import { calendarDepth, duplicateText } from './rows-clipboard.js'
 import { routeUnderTag } from './tag-routing.js'
 import { readFieldLookups } from './drawer-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
+import { takeBack } from './taken-out.js'
 import { beginTaking, bringBack as bringBackTaken, isHeld, takeAwayMade } from './take-away.js'
 import { applyChildTags } from './tag-children.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
@@ -226,11 +228,16 @@ function undoRestoredRow(ctx: Ctx, receipt: PasteReceipt, row: PasteReceipt['res
   const { db } = ctx
   const { takenOut } = row
   if (receipt.fill !== undefined) unfillOnMove(ctx, idNow(row), receipt.fill)
-  if (takenOut !== undefined) {
+  // A place the restore filed in the Library goes back there, as an undo puts a place back.
+  const library = row.fromParentId === LIBRARY_BLOCK_ID
+  if (takenOut?.place[0] === row.placementId) {
     // Moved out of its shared node, the row took ids of its own: they are taken back as the move goes back (./taken-out.ts).
-    if (placementExists(db, takenOut.place[1])) movePlacement(ctx, takenOut.place[1], row.fromParentId, row.fromPosition, false, false, 'keep', takenOut)
-  } else if (placementExists(db, row.placementId)) {
-    movePlacement(ctx, row.placementId, row.fromParentId, row.fromPosition, false, false, 'keep')
+    if (placementExists(db, takenOut.place[1])) movePlacement(ctx, takenOut.place[1], row.fromParentId, row.fromPosition, false, library, 'keep', takenOut)
+  } else {
+    // The restore took the row out, and the paste moved another of its places, the one it filed in the Library: the
+    // rows take their old ids back first.
+    if (takenOut !== undefined && placementExists(db, pairOf(takenOut.places, row.placementId))) takeBack(ctx, takenOut)
+    if (placementExists(db, row.placementId)) movePlacement(ctx, row.placementId, row.fromParentId, row.fromPosition, false, library, 'keep')
   }
   if (blockExists(db, row.blockId) && !isTrashed(db, row.blockId)) trashBlock(ctx, row.blockId)
 }
@@ -280,16 +287,17 @@ export function redoPasteRowsSteps(ctx: Ctx, receipt: PasteReceipt): WriteSteps<
       placed.push(placeAgain(ctx, row))
       yield ++done
     }
+    const restored: PasteReceipt['restored'] = []
     for (const row of receipt.restored) {
-      redoRestoredRow(ctx, row)
+      restored.push(redoRestoredRow(ctx, row))
       yield ++done
     }
     // The fill the paste made, written again with the same ids.
     if (receipt.fill !== undefined) {
-      for (const row of receipt.restored) fillOnMove(ctx, idNow(row), row.toParentId, receipt.fill)
+      for (const row of restored) fillOnMove(ctx, idNow(row), row.toParentId, receipt.fill)
       for (const row of placed) fillOnMove(ctx, row.blockId, row.parentId, receipt.fill)
     }
-    return { ...receipt, placed }
+    return { ...receipt, placed, restored }
   }
   return { kind: 'add', total: receiptRows(receipt), steps: steps() }
 }
@@ -310,9 +318,31 @@ function placeAgain(ctx: Ctx, row: PasteReceipt['placed'][number]): PasteReceipt
 }
 
 /** A row a cut moved, restored and moved in again. */
-function redoRestoredRow(ctx: Ctx, row: PasteReceipt['restored'][number]): void {
-  if (isTrashed(ctx.db, row.blockId)) restoreBlock(ctx, row.blockId)
-  if (placementExists(ctx.db, row.placementId)) movePlacement(ctx, row.placementId, row.toParentId, row.toPosition, false, false, 'keep')
+function redoRestoredRow(ctx: Ctx, row: PasteReceipt['restored'][number]): PasteReceipt['restored'][number] {
+  // Read where the row stands once it is back: the restore may have taken it out under the same new ids (`bringBack`).
+  const taken = isTrashed(ctx.db, row.blockId) ? restoreBlock(ctx, row.blockId).takenOut : undefined
+  const at = taken === undefined ? row.placementId : pairOf(taken.places, row.placementId)
+  if (!placementExists(ctx.db, at)) return row
+  // The take-out this redo made, which its undo takes back: the move's, the restore's, or none.
+  const takenOut = movePlacement(ctx, at, row.toParentId, row.toPosition, false, false, 'keep').takenOut ?? taken
+  const { takenOut: _before, ...rest } = row
+  return takenOut === undefined ? rest : { ...rest, takenOut }
+}
+
+/** The id `id` has after a take-out: its pair's, or its own where the take-out changed none. */
+const pairOf = (pairs: TakenOut['places'], id: string): string => pairs.find(([from]) => from === id)?.[1] ?? id
+
+/**
+ * Where a cut's row stands once a restore took it out of its shared node, its place there gone meanwhile: the place it
+ * filed in the Library, which stands in for that one, or the root's place. As the paste moves it, the receipt keeps
+ * it under its old id, with where it stood for the undo to put it back.
+ */
+function placeRestored(db: Database, t: TakenOut): { id: string; parent: string | null; position: string } {
+  const filed = statement(db, 'SELECT id, parent_id AS parent, position FROM placements WHERE block_id = ? AND parent_id = ?').get(t.root[1], LIBRARY_BLOCK_ID) as
+    | { id: string; parent: string; position: string }
+    | undefined
+  const at = filed ?? present(statement(db, 'SELECT id, parent_id AS parent, position FROM placements WHERE id = ?').get(t.place[1]) as { id: string; parent: string | null; position: string } | undefined)
+  return { ...at, id: t.places.find(([, to]) => to === at.id)?.[0] ?? at.id }
 }
 
 // --- the paste -----------------------------------------------------------------
@@ -546,20 +576,23 @@ function bringBack(
           | { block_id: string; parent_id: string | null; position: string }
           | undefined)
   if (cut && trashed && placement?.block_id === source.blockId && source.placementId !== null) {
-    restoreBlock(ctx, source.blockId)
     // A cut is a delete, which turned the wrapper the row left as it went:
     // brought back to move, the row was no live row of it (`unwrapEmptied`).
     // Moved out of a shared node, it takes ids of its own (./taken-out.ts): the receipt keeps the old ones, which
-    // its redo moves again to the same new ids, and the take-out, which its undo takes back.
-    const moved = movePlacement(ctx, source.placementId, parentId, key, false, false, 'keep')
+    // its redo moves again to the same new ids, and the take-out, which its undo takes back. The restore may take it
+    // out itself, its place in the node gone meanwhile: the move then names the row under its new ids.
+    const taken = restoreBlock(ctx, source.blockId).takenOut
+    const from = taken === undefined ? { id: source.placementId, parent: placement.parent_id, position: placement.position } : placeRestored(db, taken)
+    const moved = movePlacement(ctx, taken === undefined ? from.id : pairOf(taken.places, from.id), parentId, key, false, false, 'keep')
+    const takenOut = moved.takenOut ?? taken
     receipt.restored.push({
       blockId: source.blockId,
-      placementId: source.placementId,
-      fromParentId: placement.parent_id,
-      fromPosition: placement.position,
+      placementId: from.id,
+      fromParentId: from.parent,
+      fromPosition: from.position,
       toParentId: parentId,
       toPosition: key,
-      ...(moved.takenOut === undefined ? {} : { takenOut: moved.takenOut }),
+      ...(takenOut === undefined ? {} : { takenOut }),
     })
     run.touched.push(moved.blockId)
     return { placementId: moved.id, blockId: moved.blockId }

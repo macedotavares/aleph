@@ -327,8 +327,10 @@ export interface LocalDataService {
   deleteRendering(placementId: string): Promise<DeletedRendering>
   /** A selection's Delete in one call. */
   deleteRenderings(placementIds: string[]): Promise<Array<DeletedRendering | null>>
-  trashBlocks(blockIds: string[]): Promise<void>
-  restoreBlocks(blockIds: string[]): Promise<void>
+  /** With the take-outs of rows the run's undo took out of a shared node, taken back first. */
+  trashBlocks(blockIds: string[], takeBack?: TakenOut[]): Promise<void>
+  /** The take-outs its restores made. */
+  restoreBlocks(blockIds: string[]): Promise<TakenOut[]>
   /** A row taken away for good, made again as it was: an undo's. */
   restoreRemovedRow(row: RemovedRow): Promise<void>
   /** Delete a top-level Library row everywhere (O7, backlog #1585). */
@@ -719,7 +721,7 @@ class ElectronLocalDataService implements LocalDataService {
   removePlacement(placementId: string) { return ipc.removePlacement(placementId) }
   deleteRendering(placementId: string) { return ipc.deleteRendering(placementId) }
   deleteRenderings(placementIds: string[]) { return ipc.deleteRenderings(placementIds) }
-  trashBlocks(blockIds: string[]) { return ipc.trashBlocks(blockIds) }
+  trashBlocks(blockIds: string[], takeBack?: TakenOut[]) { return ipc.trashBlocks(blockIds, takeBack) }
   restoreBlocks(blockIds: string[]) { return ipc.restoreBlocks(blockIds) }
   restoreRemovedRow(row: RemovedRow) { return ipc.restoreRemovedRow(row) }
   dissolveLibraryNode(blockId: string) { return ipc.dissolveLibraryNode(blockId) }

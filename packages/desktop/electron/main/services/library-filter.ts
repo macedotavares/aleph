@@ -24,6 +24,7 @@ import { statement } from '../db/statements.js'
 import { countChildRows } from './child-rows.js'
 import { compileQuery, matchBlocks, retestBlocks, type CompiledQuery } from './search.js'
 import type { WholeRuns } from './search-kept.js'
+import { unseenMoved } from './unseen-places.js'
 import { getBlockView } from './views.js'
 
 const CHILD_OF_LIBRARY: FilterNode = { kind: 'relation', relation: 'child-of', target: LIBRARY_BLOCK_ID }
@@ -133,7 +134,7 @@ export class LibraryFilter implements LibraryFilterPort {
             ids = (found ?? matchBlocks(ctx, compiled, new Set(), limit, { kept: true })).map((m) => m.id)
           }
           if (generation !== this.generation) return null
-          if (running.again) continue
+          if (running.again || unseenMoved(ctx.db, compiled?.unseen, running.since)) continue
           // The view changed while it ran: the newer one is built at its next read.
           if (formatViewWhere(getBlockView(ctx.db, LIBRARY_BLOCK_ID)?.where) !== query) return this.kept
           const matched = new Set(ids)
@@ -190,7 +191,7 @@ export class LibraryFilter implements LibraryFilterPort {
     }
     const kept = this.kept
     if (kept === null) return
-    if (unsure || query !== kept.query) {
+    if (unsure || query !== kept.query || unseenMoved(ctx.db, kept.compiled?.unseen, candidates)) {
       this.kept = null
       names(LIBRARY_BLOCK_ID)
       return

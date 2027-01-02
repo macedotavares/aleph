@@ -5,10 +5,11 @@
 // process is a stand-in that keeps what it was sent.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { present, type OutlineEditAnswer, type OutlineOp, type TakenOut } from '@aleph/shared'
+import { present, type OutlineEditAnswer, type OutlineOp, type PasteReceipt, type RelinkedFromTrash, type TakenOut } from '@aleph/shared'
 import { recordingService, type Recorder } from '../../../test-support/recording-service.js'
 import type { ReplayExtras } from './types.js'
 import { historyStore } from './history-store.js'
+import { touchedBy } from './touched.js'
 import { setBumpBridge } from '../data-version-bridge.js'
 import { resolveRow, ROW_RENAMED_EVENT, takenBackLanded, type RowRenamed } from '../taken-out-rows.js'
 import { getCursorOffsetWithin, setEditorContent } from '../../lib/editor-dom.js'
@@ -248,5 +249,129 @@ describe('a delete whose undo brought the row back under ids of its own', () => 
     await historyStore.undo()
     await historyStore.redo()
     expect(calls('trashBlock').at(-1)?.args).toEqual([FERRY])
+  })
+})
+
+// Bea selected "Book the ferry" and "Pack the maps" in Trip plan and deleted both, and Ana moved the row above
+// "Pack the maps" away since: the delete's undo, replayed as one run, restores both, and "Pack the maps" comes back
+// in Bea's Library under ids of its own.
+describe('a selection’s delete whose undo brought one row back under ids of its own', () => {
+  const PACK = '0190c000-0000-7000-8000-000000000003'
+  const PACK_OWN = '0190c000-0000-7000-8000-0000000000a3'
+  const PACKED: TakenOut = { ...TAKEN, root: [PACK, PACK_OWN], place: ['p-pack', 'p-pack-own'], blocks: [[PACK, PACK_OWN]], places: [['p-pack', 'p-pack-own']] }
+
+  beforeEach(() => {
+    recorder = recordingService((method) => (method === 'restoreBlocks' ? [PACKED] : undefined))
+    historyStore.setRawService(recorder.service)
+  })
+  afterEach(() => {
+    takenBackLanded(PACKED)
+  })
+
+  it('keeps that row’s take-out, and its redo trashes the run with it taken back, so undo and redo repeat', async () => {
+    const ferry = { kind: 'trashBlock' as const, blockId: FERRY }
+    const pack = { kind: 'trashBlock' as const, blockId: PACK }
+    historyStore.record('delete', [ferry, pack], FERRY)
+    for (let round = 0; round < 2; round++) {
+      await historyStore.undo()
+      expect(calls('restoreBlocks').at(-1)?.args).toEqual([[PACK, FERRY]])
+      expect(pack).toMatchObject({ takenOut: PACKED })
+      expect(ferry).not.toHaveProperty('takenOut')
+      expect(resolveRow(PACK)).toBe(PACK_OWN)
+
+      await historyStore.redo()
+      expect(calls('trashBlocks').at(-1)?.args).toEqual([[FERRY, PACK], [PACKED]])
+      expect(pack).not.toHaveProperty('takenOut')
+      expect(resolveRow(PACK)).toBe(PACK)
+    }
+  })
+})
+
+// Bea cut "Book the ferry" from Trip plan and pasted it into her Notebook: the paste took it out under ids of its own,
+// and its receipt keeps the old ids with the take-out. After the paste's redo the row stands under its new id.
+describe('a cut’s paste that took its row out, undone and redone', () => {
+  const PASTED: PasteReceipt = {
+    created: [],
+    placed: [],
+    restored: [{ blockId: FERRY, placementId: 'p-ferry', fromParentId: TRIP, fromPosition: 'a2', toParentId: NOTES, toPosition: 'b0', takenOut: TAKEN }],
+    replaced: null,
+    tagBlocks: [],
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
+      run()
+      return 1
+    })
+    // The redo answers the receipt again, with the same take-out.
+    recorder = recordingService((method, args) => (method === 'redoPasteRows' ? args[0] : undefined))
+    historyStore.setRawService(recorder.service)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  it('puts the caret in the row under the id it stands under after the redo, and marks it there', async () => {
+    historyStore.run({ kind: 'pasteRows', receipt: PASTED })
+    await historyStore.undo()
+    const own = document.createElement('div')
+    own.dataset['blockId'] = FERRY_OWN
+    own.tabIndex = 0
+    document.body.appendChild(own)
+    await historyStore.redo()
+    expect(document.activeElement).toBe(own)
+    const step = { kind: 'pasteRows' as const, receipt: PASTED }
+    expect(touchedBy([step], 'redo')).toEqual({ blocks: [FERRY_OWN], placements: ['p-ferry-own'] })
+    // After its undo the row is in the Trash under its old ids.
+    expect(touchedBy([step], 'undo')).toEqual({ blocks: [FERRY], placements: ['p-ferry'] })
+  })
+})
+
+// Bea's Restore of "Book the ferry" from her Trash put back the link her "Read the ferry times" row held, and brought
+// the row back outside Trip plan under ids of its own, so the link names the new id. Its undo takes the rows back
+// first, which points the link at the old id again, and then takes the link out, back to the plain text.
+describe('a Restore that put a link back and brought its row back under ids of its own', () => {
+  const TIMES = '0190c000-0000-7000-8000-000000000005'
+  const PLAIN = 'Read the ferry times for Book the ferry'
+  const RELINKED: RelinkedFromTrash = {
+    blockId: FERRY,
+    record: { mentions: [{ blockId: TIMES, before: `Read the ferry times for [[id:${FERRY}][Book the ferry]]` }], values: [] },
+    mentions: [{ blockId: TIMES, linked: `Read the ferry times for [[id:${FERRY_OWN}][Book the ferry]]`, plain: PLAIN }],
+    values: [],
+    taken: [],
+    back: 1,
+    total: 1,
+  }
+  const FROM = { holderId: 'row', fieldId: 'field', key: null }
+
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
+      run()
+      return 1
+    })
+    recorder = recordingService((method) => (method === 'restoreFromTrash' ? { joinedInto: null, relinked: RELINKED, from: FROM, takenOut: AGAIN } : undefined))
+    historyStore.setRawService(recorder.service)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  it('takes the link out after the take-back, shows the plain text, and marks the row under the id it stands under after each way', async () => {
+    const times = document.createElement('div')
+    times.dataset['blockId'] = TIMES
+    document.body.appendChild(times)
+    const restore = { kind: 'restoreFromTrash' as const, blockId: FERRY, relinked: RELINKED, from: FROM, takenOut: TAKEN }
+    historyStore.run(restore)
+    await historyStore.undo()
+    expect(calls('unrestoreFromTrash').at(-1)?.args).toEqual([{ blockId: FERRY, relinked: RELINKED, from: FROM }, TAKEN])
+    expect(times.textContent).toBe(PLAIN)
+    // Back in the Trash under its old id, and the row whose link went is marked.
+    expect(touchedBy([restore], 'undo')).toEqual({ blocks: [FERRY, TIMES], placements: [] })
+
+    await historyStore.redo()
+    expect(restore).toMatchObject({ relinked: RELINKED, takenOut: AGAIN })
+    expect(touchedBy([restore], 'redo')).toEqual({ blocks: [FERRY_OWN, TIMES], placements: [] })
   })
 })

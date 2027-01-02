@@ -916,8 +916,8 @@ export function fileIfOrphaned(db: Database, blockId: string): void {
   if (statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?', PLUCK).get(blockId, LIBRARY_BLOCK_ID) !== undefined) return
   const live = livenessOf(db)
   const parents = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', PLUCK).all(blockId) as string[]
-  // A pin is a link line, no home.
-  if (!parents.some((p) => p !== FAVORITES_BLOCK_ID && live.has(p))) addLibraryPlacement(db, blockId)
+  // A pin is a link line, no home. A row back in its shared node is home there, the node placed or not (#2287).
+  if (!parents.some((p) => p !== FAVORITES_BLOCK_ID && (live.has(p) || sharedTogether(db, blockId, p)))) addLibraryPlacement(db, blockId)
 }
 
 /**

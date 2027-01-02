@@ -215,6 +215,8 @@ export class SharingService {
     } else if (this.attached.db !== ctx.db) this.rebind(this.attached, ctx)
     const attached = this.attached
     if (attached === null) return
+    // A mark a take brought is stamped or judged against its node's document before the ending reads the marks.
+    for (const node of attached.nodes.values()) await node.rows.marksTaken()
     await this.endings.settle(ctx)
     this.settleManifests(attached)
     this.settleDevices(attached, actor)
