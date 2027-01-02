@@ -17,6 +17,7 @@ import {
   AUTHOR_NAME_MOST,
   BLOCK_BYTES_MOST,
   FRESH_MS,
+  PUBLISH_UNIT_MS,
   remoteName,
   remoteText,
   SIGNERS_MOST,
@@ -33,7 +34,7 @@ import {
   type RemoteUnder,
   type SignedBlock,
 } from '@aleph/shared'
-import { eachInUnits } from '../published/units.js'
+import { eachInUnits, nextUnit } from '../published/units.js'
 import { cardName, checked, claimedName, releaseHolds, signerOf, unpublishedAt } from './check.js'
 import { askRemoval, refusalOf, type ClientOf, type RemoteClient, type Signer } from './client.js'
 import { mayFollow } from './resolve.js'
@@ -52,6 +53,7 @@ import {
   putNode,
   putRemoval,
   removalOf,
+  WITHDRAWN,
   type KeptBlock,
   type ReadBlock,
 } from './store.js'
@@ -67,8 +69,9 @@ export type UnderRead = RemoteUnder & { state: RemoteState }
 
 /** The states in which the row shows the kept copy: the instance said nothing against it. */
 const SHOWS_COPY: ReadonlySet<RemoteState> = new Set(['reading', 'shown', 'unreachable'])
-/** The states in which the author or the instance withdrew the node, whose text then goes at once. */
-const WITHDRAWN: ReadonlySet<RemoteState> = new Set(['unpublished', 'withheld', 'taken-down', 'left'])
+
+/** How long a stretch of checks runs before it gives the turn back: half a unit, so that the turn ends within one. */
+const CHECK_UNIT_MS = PUBLISH_UNIT_MS / 2
 
 const parsed = (signed: string): SignedBlock => JSON.parse(signed) as SignedBlock
 const signerKey = ({ person, device }: Signer): string => `${person}/${device}`
@@ -217,10 +220,10 @@ interface Refusal {
  * the copy kept when the instance didn't answer. A release that names a new
  * place answers that place, for the caller to read there once.
  */
-function refused(
+async function refused(
   db: Db,
   { reference, domain, refusal, client, now }: { reference: RemoteReference; domain: string; refusal: Refusal; client: RemoteClient; now: number },
-): { moved: string } | RemoteState {
+): Promise<{ moved: string } | RemoteState> {
   const { author, id } = reference
   let state: RemoteState = refusalOf(refusal.code, client)
   let since: string | undefined
@@ -237,14 +240,14 @@ function refused(
     else since = release.released_at
   }
   putNode(db, { ...reference, domain, state, ...(state === 'unreachable' ? {} : { readAt: now }), ...(since === undefined ? {} : { since }) }, now)
-  if (WITHDRAWN.has(state)) dropNodeText(db, author, id)
+  if (WITHDRAWN.has(state)) await dropNodeText(db, author, id)
   return state
 }
 
 /** Keeps a node whose author moved a second time in one read as left, since a move is followed once, and drops its text. */
-function leftAgain(db: Db, reference: RemoteReference, domain: string, now: number): void {
+async function leftAgain(db: Db, reference: RemoteReference, domain: string, now: number): Promise<void> {
   putNode(db, { ...reference, domain, state: 'left', readAt: now }, now)
-  dropNodeText(db, reference.author, reference.id)
+  await dropNodeText(db, reference.author, reference.id)
 }
 
 /** Remembers that the author moved to `moved`, so every later read of theirs asks there. */
@@ -270,14 +273,14 @@ async function readNode(db: Db, reference: RemoteReference, reader: Reader, doma
   const client = reader.clientOf(domain)
   const answer = await client.readBlock({ params: { author, id } })
   if (!answer.ok) {
-    const state = refused(db, { reference, domain, refusal: answer, client, now })
+    const state = await refused(db, { reference, domain, refusal: answer, client, now })
     if (typeof state === 'string') return
     if (follow) {
       rememberMove(db, author, state.moved)
       await readNode(db, reference, reader, state.moved, false)
       return
     }
-    leftAgain(db, reference, domain, now)
+    await leftAgain(db, reference, domain, now)
     return
   }
   const removals = await removalsOf(db, client, [signerOf(answer.value)], now)
@@ -286,10 +289,10 @@ async function readNode(db: Db, reference: RemoteReference, reader: Reader, doma
     return
   }
   const read = readOf(answer.value, { author, id, removals })
-  putBlocks(db, reference, [read], now)
+  await putBlocks(db, reference, [read], now)
   putNode(db, { ...reference, domain, state: read.state, readAt: now }, now)
   if (read.state !== 'shown') return
-  makeRoom(db, { keep: reference })
+  await makeRoom(db, { keep: reference })
   await readAuthor(db, client, author, domain, now)
 }
 
@@ -312,8 +315,7 @@ async function reachedReads(
   const queue = [rootId]
   const queued = new Set(queue)
   const reads: ReadBlock[] = []
-  // The walk goes on into the rows it adds to `queue`, since an array's iterator reads its length at each step.
-  await eachInUnits(queue, (id) => {
+  const walk = (id: string): void => {
     const signed = byId.get(id)
     if (signed === undefined) return
     const read = looked.has(signerKey(signerOf(signed))) ? readOf(signed, { author, id, removals }) : ({ id, state: 'too-many-signers' } as const)
@@ -324,7 +326,9 @@ async function reachedReads(
       queued.add(child)
       queue.push(child)
     }
-  })
+  }
+  // The walk goes on into the rows it adds to `queue`, since an array's iterator reads its length at each step.
+  await eachInUnits(queue, walk, CHECK_UNIT_MS)
   return reads
 }
 
@@ -363,11 +367,11 @@ async function refusedTree(
   const { reference, parentId, domain, reader, follow } = at
   if (parentId !== reference.id) return { ...underOf(db, reference, parentId), state: refusalOf(refusal.code, client) }
   const now = reader.now()
-  const state = refused(db, { reference, domain, refusal, client, now })
+  const state = await refused(db, { reference, domain, refusal, client, now })
   if (typeof state === 'string') return { ...underOf(db, reference, parentId), state }
   rememberMove(db, reference.author, state.moved)
   if (!follow) {
-    leftAgain(db, reference, domain, now)
+    await leftAgain(db, reference, domain, now)
     return { fields: [], rows: [], total: 0, over: 'none', state: 'left' }
   }
   putNode(db, { ...reference, domain: state.moved, state: 'reading' }, now)
@@ -402,10 +406,12 @@ export async function readUnder(db: Db, reference: RemoteReference, parentId: st
     return { ...underOf(db, reference, parentId), state: 'unreachable' }
   }
   const reads = await reachedReads(blocks, parentId, author, removals, new Set(signers.keys()))
-  const { kept, full } = putBlocks(db, reference, reads, now)
+  const { kept, full } = await putBlocks(db, reference, reads, now)
   const state = reads[0]?.state ?? 'missing'
   if (root) putNode(db, { ...reference, domain, state, readAt: now, treeReadAt: now }, now)
-  if (kept > 0) makeRoom(db, { keep: reference })
+  if (kept > 0) await makeRoom(db, { keep: reference })
+  // The rows are made in a turn of their own.
+  await nextUnit()
   const under = underFrom(reads, { ...reference, domain }, parentId)
   const cut = answer.value.truncated || answer.value.blocks.length > TREE_READ_MOST
   return { ...under, over: overOf({ full, cut }, under), state }

@@ -9,8 +9,14 @@
 // `NODE_BLOCKS_MOST` blocks and `NODE_BYTES_MOST` bytes, and past one author's
 // share or everyone's the node looked at longest ago goes (`makeRoom`).
 //
-// Each write is one transaction, so a node's counts and an author's total always
-// agree with the blocks. A block is stored while at least one node keeps it.
+// A write that grows with a node runs in pieces (`published/units.ts`), a
+// transaction a piece, so it never holds the main process for long, and the
+// writes in pieces take turns on one line (`inLine`), so two never run among each
+// other. After every piece a node's counts and an author's total agree with the
+// blocks, and a block is stored while at least one node keeps it. A piece that
+// never runs leaves the cache with fewer blocks than a read brought, or with
+// some it need not keep, and neither shows: the node's rows count as read only
+// once all of them are in, and a row no list leads to is never drawn.
 
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
@@ -30,7 +36,7 @@ import {
 } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { migrateByUserVersion } from '../db/user-version.js'
-import { eachInUnits } from '../published/units.js'
+import { inLine, nextUnit, writeInUnits } from '../published/units.js'
 import { v01 } from './store-v01.js'
 
 const REMOTE_DB_FILENAME = 'remote.db'
@@ -202,8 +208,40 @@ function writeBlock(db: Db, node: RemoteReference, read: ReadBlock, { full, at }
   return { kept: held && entry.signed !== null, full: filled, shrunk: stays && old !== undefined && lostAChild(old.signed, entry.signed) }
 }
 
+/** How many ids one statement of a drop takes: a few milliseconds' work. */
+const IDS_AT_ONCE = 200
+
+/**
+ * Lets `node` go of the blocks at `ids`, which it keeps, deleting those no other
+ * node keeps, in pieces. Answers the bytes freed.
+ */
+async function letGoOf(db: Db, author: PublicKeyHex, node: string, ids: readonly string[]): Promise<number> {
+  const batches = Array.from({ length: Math.ceil(ids.length / IDS_AT_ONCE) }, (_, n) => ids.slice(n * IDS_AT_ONCE, (n + 1) * IDS_AT_ONCE))
+  const sized = statement(db, 'SELECT coalesce(sum(b.size), 0) FROM json_each(?) j CROSS JOIN blocks b ON b.author = ? AND b.id = j.value', { pluck: true })
+  const remove = statement(
+    db,
+    `DELETE FROM blocks WHERE author = ? AND id IN (SELECT value FROM json_each(?))
+       AND NOT EXISTS (SELECT 1 FROM members m WHERE m.author = blocks.author AND m.block = blocks.id AND m.node <> ?)
+     RETURNING size`,
+    { pluck: true },
+  )
+  const leave = statement(db, 'DELETE FROM members WHERE author = ? AND node = ? AND block IN (SELECT value FROM json_each(?))')
+  const count = statement(db, 'UPDATE nodes SET blocks = blocks - ?, bytes = bytes - ? WHERE author = ? AND id = ?')
+  let freed = 0
+  await writeInUnits(db, batches, (batch) => {
+    const list = JSON.stringify(batch)
+    const bytes = sized.get(list, author) as number
+    const gone = (remove.all(author, list, node) as number[]).reduce((sum, size) => sum + size, 0)
+    leave.run(author, node, list)
+    count.run(batch.length, bytes, author, node)
+    addTotal(db, author, -gone)
+    freed += gone
+  })
+  return freed
+}
+
 /** Lets `node` go of the blocks its root no longer leads to, such as rows its author took away. `CROSS JOIN` walks from each row reached, where SQLite would read every member at each step. */
-function prune(db: Db, author: PublicKeyHex, node: string): void {
+async function prune(db: Db, author: PublicKeyHex, node: string): Promise<void> {
   const lost = statement(
     db,
     `WITH RECURSIVE reached (id) AS (
@@ -214,15 +252,10 @@ function prune(db: Db, author: PublicKeyHex, node: string): void {
          CROSS JOIN blocks b ON b.author = m.author AND b.id = m.block
          CROSS JOIN json_each(b.signed, '$.block.children') k
      )
-     SELECT m.block AS id, b.size FROM members m JOIN blocks b ON b.author = m.author AND b.id = m.block
-     WHERE m.author = ? AND m.node = ? AND m.block NOT IN (SELECT id FROM reached)`,
-  ).all(node, author, node, author, node) as Array<{ id: string; size: number }>
-  for (const { id, size } of lost) {
-    letGo(db, author, node, id, size)
-    if (isHeld(db, author, id)) continue
-    statement(db, 'DELETE FROM blocks WHERE author = ? AND id = ?').run(author, id)
-    addTotal(db, author, -size)
-  }
+     SELECT m.block FROM members m WHERE m.author = ? AND m.node = ? AND m.block NOT IN (SELECT id FROM reached)`,
+    { pluck: true },
+  ).all(node, author, node, author, node) as string[]
+  await letGoOf(db, author, node, lost)
 }
 
 /**
@@ -230,8 +263,8 @@ function prune(db: Db, author: PublicKeyHex, node: string): void {
  * given, and answers how many of their bytes the node keeps and whether it took
  * no more. A node that isn't kept yet is added, still being read.
  */
-export function putBlocks(db: Db, node: RemoteReference, blocks: readonly ReadBlock[], at: number): { kept: number; full: boolean } {
-  return db.transaction(() => {
+export function putBlocks(db: Db, node: RemoteReference, blocks: readonly ReadBlock[], at: number): Promise<{ kept: number; full: boolean }> {
+  return inLine(db, async () => {
     statement(db, "INSERT OR IGNORE INTO nodes (author, id, domain, state, looked_at) VALUES (?, ?, ?, 'reading', ?)").run(
       node.author,
       node.id,
@@ -241,15 +274,15 @@ export function putBlocks(db: Db, node: RemoteReference, blocks: readonly ReadBl
     let kept = 0
     let full = false
     const stale = new Set<string>()
-    for (const read of blocks) {
+    await writeInUnits(db, blocks, (read) => {
       const written = writeBlock(db, node, read, { full, at })
       full = written.full
       if (written.kept) kept += 1
       if (written.shrunk) for (const holder of nodesHolding(db, node.author, read.id)) stale.add(holder)
-    }
-    for (const holder of stale) prune(db, node.author, holder)
+    })
+    for (const holder of stale) await prune(db, node.author, holder)
     return { kept, full }
-  })()
+  })
 }
 
 /** A node a reference names, as the cache keeps it. */
@@ -352,42 +385,40 @@ export function removalOf(db: Db, person: PublicKeyHex, device: PublicKeyHex): {
   return (row as { removal: string | null; readAt: number } | undefined) ?? null
 }
 
-/** Lets a node go of every block it keeps, deleting those no other node keeps. Answers the bytes freed. */
-function dropMembers(db: Db, author: PublicKeyHex, id: string): number {
-  const sizes = statement(
-    db,
-    `DELETE FROM blocks WHERE author = ? AND id IN (SELECT block FROM members WHERE author = ? AND node = ?)
-       AND NOT EXISTS (SELECT 1 FROM members m WHERE m.author = blocks.author AND m.block = blocks.id AND m.node <> ?)
-     RETURNING size`,
-    { pluck: true },
-  ).all(author, author, id, id) as number[]
-  const freed = sizes.reduce((sum, size) => sum + size, 0)
-  statement(db, 'DELETE FROM members WHERE author = ? AND node = ?').run(author, id)
-  addTotal(db, author, -freed)
-  return freed
+const membersOf = (db: Db, author: PublicKeyHex, node: string): string[] =>
+  statement(db, 'SELECT block FROM members WHERE author = ? AND node = ?', { pluck: true }).all(author, node) as string[]
+
+/** The states in which the author or the instance withdrew the node, whose text then goes at once. */
+export const WITHDRAWN: ReadonlySet<RemoteState> = new Set(['unpublished', 'withheld', 'taken-down', 'left'])
+
+/**
+ * Forgets the text of a withdrawn node (`WITHDRAWN`, which its row shows none of
+ * from the moment the state is kept): the blocks only it keeps go, and the node
+ * itself stays with its state, so its row shows that state's line. A block
+ * another node keeps stays until that node's next read lets it go. A node a read
+ * found again before this had its turn on the line keeps what that read brought.
+ */
+export function dropNodeText(db: Db, author: PublicKeyHex, id: string): Promise<void> {
+  return inLine(db, async () => {
+    const node = nodeOf(db, author, id)
+    if (node !== null && WITHDRAWN.has(node.state)) await letGoOf(db, author, id, membersOf(db, author, id))
+  })
 }
 
 /**
- * Forgets the text of a node its author withdrew (unpublished, held back, or
- * left with no new place to follow): the blocks only it keeps go at once, and
- * the node itself stays with its state, so its row shows that state's line. A
- * block another node keeps stays until that node's next read lets it go.
+ * Forgets a node with the blocks only it keeps, and its author once no node of
+ * theirs is left. Answers the bytes freed. It counts as never read from the first
+ * piece on, so a look that comes before the last one reads it again.
  */
-export function dropNodeText(db: Db, author: PublicKeyHex, id: string): void {
+async function dropNode(db: Db, author: PublicKeyHex, id: string): Promise<number> {
+  statement(db, "UPDATE nodes SET state = 'reading', since = NULL, read_at = NULL, tree_read_at = NULL WHERE author = ? AND id = ?").run(author, id)
+  const freed = await letGoOf(db, author, id, membersOf(db, author, id))
   db.transaction(() => {
-    dropMembers(db, author, id)
-    statement(db, 'UPDATE nodes SET blocks = 0, bytes = 0 WHERE author = ? AND id = ?').run(author, id)
-  })()
-}
-
-/** Forgets a node with the blocks only it keeps, and its author once no node of theirs is left. Answers the bytes freed. */
-function dropNode(db: Db, author: PublicKeyHex, id: string): number {
-  const freed = dropMembers(db, author, id)
-  statement(db, 'DELETE FROM nodes WHERE author = ? AND id = ?').run(author, id)
-  if (statement(db, 'SELECT 1 FROM nodes WHERE author = ? LIMIT 1').get(author) === undefined) {
+    statement(db, 'DELETE FROM nodes WHERE author = ? AND id = ?').run(author, id)
+    if (statement(db, 'SELECT 1 FROM nodes WHERE author = ? LIMIT 1').get(author) !== undefined) return
     statement(db, 'DELETE FROM totals WHERE author = ?').run(author)
     statement(db, 'DELETE FROM authors WHERE author = ?').run(author)
-  }
+  })()
   return freed
 }
 
@@ -399,32 +430,46 @@ function dropNode(db: Db, author: PublicKeyHex, id: string): number {
 export function makeRoom(
   db: Db,
   { keep, authorMost = AUTHOR_BYTES_MOST, allMost = ALL_BYTES_MOST }: { keep: { author: PublicKeyHex; id: string }; authorMost?: number; allMost?: number },
-): void {
-  db.transaction(() => {
+): Promise<void> {
+  return inLine(db, async () => {
     const oldestOfAuthor = statement(db, 'SELECT id FROM nodes WHERE author = ? AND id <> ? AND bytes > 0 ORDER BY looked_at LIMIT 1', { pluck: true })
     for (let held = keptBytes(db, keep.author); held > authorMost; ) {
       const id = oldestOfAuthor.get(keep.author, keep.id) as string | undefined
       if (id === undefined) break
-      held -= dropNode(db, keep.author, id)
+      held -= await dropNode(db, keep.author, id)
     }
     const oldest = statement(db, 'SELECT author, id FROM nodes WHERE bytes > 0 AND (author <> ? OR id <> ?) ORDER BY looked_at LIMIT 1')
     for (let held = keptBytes(db); held > allMost; ) {
       const node = oldest.get(keep.author, keep.id) as { author: PublicKeyHex; id: string } | undefined
       if (node === undefined) break
-      held -= dropNode(db, node.author, node.id)
+      held -= await dropNode(db, node.author, node.id)
     }
-  })()
+  })
 }
 
-/** Forgets each node not looked at since `before`, one node a transaction, giving the main process back between them. */
+/**
+ * Forgets each node not looked at since `before`, and the text of each withdrawn
+ * node that a stop left behind, each in its turn on the line. The cache may close
+ * between two of them, which ends it.
+ */
 export async function dropUnasked(db: Db, before: number): Promise<void> {
-  const old = statement(db, 'SELECT author, id FROM nodes WHERE looked_at < ?').all(before) as Array<{ author: PublicKeyHex; id: string }>
-  await eachInUnits(old, ({ author, id }) => {
-    // The cache may have closed, or the node been looked at, while the others went.
+  type Key = Pick<KeptNode, 'author' | 'id'>
+  const left = statement(db, 'SELECT author, id FROM nodes WHERE blocks > 0 AND state IN (SELECT value FROM json_each(?))').all(
+    JSON.stringify([...WITHDRAWN]),
+  ) as Key[]
+  const old = statement(db, 'SELECT author, id FROM nodes WHERE looked_at < ?').all(before) as Key[]
+  for (const { author, id } of left) {
     if (!db.open) return
-    db.transaction(() => {
+    await dropNodeText(db, author, id)
+    await nextUnit()
+  }
+  for (const { author, id } of old) {
+    if (!db.open) return
+    await inLine(db, async () => {
+      // The node may have been looked at while the others went.
       const node = nodeOf(db, author, id)
-      if (node !== null && node.lookedAt < before) dropNode(db, author, id)
-    })()
-  })
+      if (node !== null && node.lookedAt < before) await dropNode(db, author, id)
+    })
+    await nextUnit()
+  }
 }

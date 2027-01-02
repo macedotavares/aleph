@@ -11,7 +11,8 @@
 //
 // `remote.db` opens at the first look that needs it, so a workspace with no
 // reference never has one, and the nodes nobody looked at in `KEEP_DAYS` go
-// then. The service closes once the reads under way have ended.
+// then. The service closes once the reads under way and the
+// cache's writes have ended.
 
 import type { Database as Db } from 'better-sqlite3'
 import {
@@ -29,6 +30,7 @@ import {
   type RemoteUnder,
   type RemoteView,
 } from '@aleph/shared'
+import { lineEnded } from '../published/units.js'
 import type { ClientOf } from './client.js'
 import type { Own } from './own.js'
 import { contentOf, headOf, readHead, readUnder, underOf, type Reader } from './read.js'
@@ -341,7 +343,10 @@ class RemoteReading implements RemoteService {
     this.closed = true
     this.turns.pump()
     await this.idle()
-    this.db?.close()
+    const { db } = this
+    if (db === null) return
+    await lineEnded(db)
+    db.close()
     this.db = null
   }
 }

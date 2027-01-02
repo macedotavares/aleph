@@ -27,7 +27,7 @@ import { statement } from '../db/statements.js'
 import { migrateByUserVersion } from '../db/user-version.js'
 import { v01 } from './store-v01.js'
 import { v02 } from './store-v02.js'
-import { eachInUnits, writeInUnits } from './units.js'
+import { eachInUnits, inLine, writeInUnits } from './units.js'
 
 const PUBLISHED_DB_FILENAME = 'published.db'
 
@@ -113,20 +113,6 @@ export async function readReceiptsAt(db: Db, of: Owner, ids: readonly string[]):
 }
 
 /** Whether the instance holds `id` for this owner and doesn't withhold it: one look-up by id, for a link a read meets. */
-const lines = new WeakMap<Db, Promise<unknown>>()
-
-/** Runs `write` once every write asked for before it on `db` has ended. */
-function inLine<T>(db: Db, write: () => Promise<T>): Promise<T> {
-  const next = (lines.get(db) ?? Promise.resolve()).then(write)
-  lines.set(
-    db,
-    next.catch(() => {
-      // why: the caller of this write gets its failure; the line only waits for it to end.
-    }),
-  )
-  return next
-}
-
 export function holdsPublished(db: Db, of: Owner, id: string): boolean {
   return statement(db, 'SELECT 1 FROM receipts WHERE domain = ? AND author = ? AND id = ? AND withheld = 0').get(of.domain, of.author, id) !== undefined
 }

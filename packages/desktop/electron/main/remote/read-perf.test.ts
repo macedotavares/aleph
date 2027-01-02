@@ -251,21 +251,21 @@ const AUTHORS = 6
 const author = (n: number): PublicKeyHex => String(n).repeat(64)
 
 /** Keeps a node of `blocks` generated blocks, looked at `at`. */
-function keepNode(db: Database, of: RemoteReference, blocks: number, at: number): void {
+async function keepNode(db: Database, of: RemoteReference, blocks: number, at: number): Promise<void> {
   const reads: ReadBlock[] = Array.from({ length: blocks }, (_, i) => {
     const id = i === 0 ? of.id : `${of.id}.${i}`
     return { id, state: 'shown', signed: JSON.stringify({ block: { id, content: 'x'.repeat(BLOCK_SIZE - 80) } }), fingerprint: id }
   })
-  putBlocks(db, of, reads, at)
+  await putBlocks(db, of, reads, at)
   putNode(db, { ...of, state: 'shown', readAt: at }, at)
 }
 
 /** Fills a cache to its limit with nodes of `blocks` blocks, the authors in turn, and answers the next place in the order looked at. */
-function fill(db: Database, blocks: number): number {
+async function fill(db: Database, blocks: number): Promise<number> {
   const node = (n: number): RemoteReference => ({ domain: 'instance.test', author: author(1 + (n % (AUTHORS - 1))), id: idOf(3, n) })
   let n = 0
   db.pragma('synchronous = OFF')
-  for (; keptBytes(db) + blocks * BLOCK_SIZE <= ALL_BYTES_MOST; n++) keepNode(db, node(n), blocks, n)
+  for (; keptBytes(db) + blocks * BLOCK_SIZE <= ALL_BYTES_MOST; n++) await keepNode(db, node(n), blocks, n)
   db.pragma('synchronous = FULL')
   // A cache this size fills over months. What the fill wrote goes to disk here, so the read and the room measured after it don't pay for it.
   db.pragma('wal_checkpoint(TRUNCATE)')
@@ -279,20 +279,24 @@ describe.skipIf(!process.env['ALEPH_PERF'])('making room in a cache at its limit
     ['nodes as large as one may be', NODE_BLOCKS_MOST],
   ])(
     'with %s, after a read of 1,000 blocks takes it over, finishes in under 50 ms',
-    (label, blocks) => {
+    async (label, blocks) => {
       const cache = openTestCache()
       try {
-        const nodes = fill(cache.db, blocks)
+        const nodes = await fill(cache.db, blocks)
         const keep: RemoteReference = { domain: 'instance.test', author: author(AUTHORS), id: idOf(4, 0) }
-        keepNode(cache.db, keep, TREE_READ_MOST, nodes + 1)
+        await keepNode(cache.db, keep, TREE_READ_MOST, nodes + 1)
         const before = keptBytes(cache.db)
         expect(before).toBeGreaterThan(ALL_BYTES_MOST)
+        const watch = watchTurns()
         const start = performance.now()
-        makeRoom(cache.db, { keep })
+        await makeRoom(cache.db, { keep })
         const took = performance.now() - start
+        // Logged without a line of its own: a commit that finds SQLite's log at 1,000 pages copies them into the file, and no piece splits that.
+        const slice = watch.longest()
+        watch.stop()
         expect(keptBytes(cache.db)).toBeLessThanOrEqual(ALL_BYTES_MOST)
         log(
-          `makeRoom, ${label}: ${nodes} nodes, ${Math.round(before / 1024 / 1024)} MB kept, ${Math.round((before - keptBytes(cache.db)) / 1024)} KB dropped, ${round(took)} ms`,
+          `makeRoom, ${label}: ${nodes} nodes, ${Math.round(before / 1024 / 1024)} MB kept, ${Math.round((before - keptBytes(cache.db)) / 1024)} KB dropped, ${round(took)} ms in all, longest slice ${round(slice)} ms`,
         )
         expect(took).toBeLessThan(ROOM_LINE_MS)
       } finally {
