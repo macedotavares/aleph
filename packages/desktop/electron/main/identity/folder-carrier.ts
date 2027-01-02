@@ -2,7 +2,7 @@
 // (docs/plans/n1-identity.md, D17 and section 4.3). Under `.aleph/identity/`:
 //
 //   requests/<word>.json               a request, under its device's word, deleted by its author alone
-//   approvals/<device>.json            a copy of the record that approves a waiting computer
+//   approvals/<device>.json            a copy of the record that approves a waiting computer, with the person's key sealed for it
 //   <person>/devices/<device>.json     a record
 //   <person>/removals/<device>.json    a removal
 //   <person>/holders/<device>.json     a holder statement: that device holds the person's key
@@ -69,6 +69,7 @@ import { join } from 'node:path'
 import {
   now,
   ONLINE_ONLY_CODE,
+  type DeviceApproval,
   type DeviceHolder,
   type DeviceRecord,
   type DeviceRemoval,
@@ -82,7 +83,7 @@ import { isListWord, laterProfile, requestWordOf } from '@aleph/identity'
 import { isOnlineOnly } from '../platform.js'
 import { fetchKeptOnline } from '../workspace-folder.js'
 import { SETTINGS_DIR } from '../workspace-settings.js'
-import { aliveAt, holderOf, profileOf, recordOf, removalOf, requestNamed, type FoundRequest } from './documents.js'
+import { aliveAt, approvalOf, holderOf, profileOf, recordOf, removalOf, requestNamed, type FoundRequest } from './documents.js'
 import { fileAt, readFileAt, writeNew, writeOver } from './folder-file.js'
 import { closeScans, openScan } from './folder-scan.js'
 
@@ -116,8 +117,8 @@ export interface FolderCarrier {
   readonly folder: string
   /** The folders whose names are keys, in the order the folder lists them: a listing from the start. */
   listPersons(): PublicKeyHex[]
-  /** The record that approves `device`, by any person, when it verifies: what a waiting computer reads. Looked up by its path. */
-  approval(device: PublicKeyHex): DeviceRecord | null
+  /** The approval of `device`, by any person, when its record verifies and it carries a sealed key: what a waiting computer reads. Looked up by its path. */
+  approval(device: PublicKeyHex): DeviceApproval | null
   /** The records under `person` that verify: a listing from the start, for a computer with no identity. */
   listRecords(person: PublicKeyHex): DeviceRecord[]
   /** The records under `person` this pass examined, going on where the last pass stopped: for a computer of the person. */
@@ -156,8 +157,8 @@ export interface FolderCarrier {
    * `removals` refuse. A card there that is the same or later is left.
    */
   writeProfile(card: SignedProfile, removals: readonly DeviceRemoval[]): WriteOutcome
-  /** Writes the copy of `record` its device reads by its own key, over a record there of another person's. */
-  writeApproval(record: DeviceRecord): WriteOutcome
+  /** Writes the approval its device reads by its own key, over one there of another person's. A valid approval by the same person is left. */
+  writeApproval(approval: DeviceApproval): WriteOutcome
   /** Deletes the request of `device`, at its word. A request there of another device's is left: no computer deletes another's. */
   deleteRequest(device: PublicKeyHex): void
   /** Deletes the approval of `device`: taken by its computer, or past its window. */
@@ -384,11 +385,11 @@ const checkRequest =
   (word: string): Check<DeviceRequest> =>
   (found) =>
     requestNamed(found, word)
-/** An approval's path holds a record of its device by any person: the waiting computer can't know which person yet. */
+/** An approval's path holds an approval of its device by any person: the waiting computer can't know which person yet. */
 const checkApproval =
-  (device: PublicKeyHex): Check<DeviceRecord> =>
+  (device: PublicKeyHex): Check<DeviceApproval> =>
   (found) =>
-    recordOf(found, null, device)
+    approvalOf(found, null, device)
 /**
  * A card's path holds a card of its person that verifies. The removals are
  * each reader's own, so they are asked apart: one verdict serves every reader.
@@ -483,10 +484,10 @@ export function folderCarrier(folder: string): FolderCarrier {
         laterProfile(there, card) === there && (removals.length === 0 || profileOf(there, author, removals) !== null)
       return writeChecked(place, join(root, author, PROFILE), card, checkProfile(author), standing)
     },
-    writeApproval: (record) => {
-      const { issuer, subject } = record.statement
+    writeApproval: (approval) => {
+      const { issuer, subject } = approval.statement
       if (!isKey(issuer) || !isKey(subject)) return 'failed'
-      return writeChecked(place, join(root, approvalPath(subject)), record, checkApproval(subject), (there) => there.statement.issuer === issuer)
+      return writeChecked(place, join(root, approvalPath(subject)), approval, checkApproval(subject), (there) => there.statement.issuer === issuer)
     },
     deleteRequest: (device) => {
       if (!isKey(device)) return

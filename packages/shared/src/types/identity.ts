@@ -65,6 +65,11 @@ export interface DeviceRecord {
   /** HMAC-SHA256 over the statement under the code key; null for the first device, which no request made. */
   seal: string | null
 }
+/** What `approvals/<device>.json` holds: the record, and the person's key sealed for the device it approves. */
+export interface DeviceApproval extends DeviceRecord {
+  /** The person's 32-byte seed in the box of a wrap, for the info `aleph-person-key-v1`: 92 bytes in standard base64. */
+  key: string
+}
 /** What a signer attaches to what it signed: its key and the person's statement about that key. */
 export interface SignerProof {
   device: PublicKeyHex
@@ -89,7 +94,7 @@ export interface IdentityDevice {
    * can't be told apart. False once the key is removed.
    */
   earlier: boolean
-  /** This computer has said, with the person's key, that it holds that key, and it has not been removed. This computer's own row also needs the key file here. */
+  /** The computer holds the person's key and has not been removed. A holder statement says so for another computer, and so does an approval of it in the folder, which carries the key. This computer's own row needs the key file and its holder statement here. */
   holdsKey: boolean
 }
 /** The request this new computer made, with the words it shows. */
@@ -99,7 +104,7 @@ export interface OutgoingRequest {
   expiresAt: string
   expired: boolean
 }
-/** What the Identity page shows. `canShare` is true when the status is `ready` and the sheet is confirmed. `holders` counts the computers with a holder statement and no removal, the same on every computer of the identity once each has read the folder, except that a recovered computer leaves out its `earlier` keys. `locked` is true when a passphrase store is recorded and not unlocked in this run. `requestLocked` is true when this computer made a request and the locked store keeps it unread: `request` is null until the passphrase is typed. `folderIdentity` is the identity the open workspace's folder holds and the computer it was made on; both fields are null when more than one person's records are there, or the folder was too large to read whole, since a planted record can't be told from the real one. */
+/** What the Identity page shows. `canShare` is true when the status is `ready` and the sheet is confirmed. `holders` counts the computers that hold the key, as `IdentityDevice.holdsKey` says, the same on every computer of the identity once each has read the folder, except that a recovered computer leaves out its `earlier` keys. `locked` is true when a passphrase store is recorded and not unlocked in this run. `requestLocked` is true when this computer made a request and the locked store keeps it unread: `request` is null until the passphrase is typed. `folderIdentity` is the identity the open workspace's folder holds and the computer it was made on; both fields are null when more than one person's records are there, or the folder was too large to read whole, since a planted record can't be told from the real one. */
 export type IdentityView =
   | { available: false }
   | {

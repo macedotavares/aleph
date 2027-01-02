@@ -2,8 +2,8 @@
 // (docs/plans/network-1-people.md, step 1a.3): this person's own, read
 // (`inbox-reader.ts`), the invitations they leave in other people's
 // (`inbox-sender.ts`), the deletes owed to both (`inbox-owed.ts`), what a block
-// held back (`inbox-held.ts`), what the person's computers pass each other
-// (`inbox-notes.ts`), and the nodes on their way here after a yes
+// held back (`inbox-held.ts`), the notes the person's computers leave each
+// other (`inbox-notes.ts`), and the nodes on their way here after a yes
 // (`arrival.ts`). This file makes them and tells each what the service hears: a start, a wake, a line that came up,
 // a node that landed or went.
 //

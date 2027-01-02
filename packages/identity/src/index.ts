@@ -14,6 +14,7 @@ export {
 export { instanceVectorProblems, type InstanceVectors } from './instance-vector-check.js'
 export { newSeed, publicKeyOf, SEED_BYTES, signBytes, verifyBytes } from './keys.js'
 export { checkSignedProfile, laterProfile, makeProfile, signProfile } from './profile.js'
+export { openPersonKey, sealPersonKey } from './person-key.js'
 export { isListWord, randomWords, requestWordOf, seedOf, wordsOf, type SeedFailure } from './recovery.js'
 export {
   checkRecord,
@@ -57,15 +58,7 @@ export {
   type OwnerWrapInput,
   type WrapInput,
 } from './shared-node.js'
-export {
-  checkInboxInvitation,
-  invitationDevices,
-  makeInboxInvitation,
-  openInboxInvitation,
-  openPassedInvitation,
-  passInvitationKey,
-  type InvitationInput,
-} from './inbox.js'
+export { checkInboxInvitation, invitationDevices, makeInboxInvitation, openInboxInvitation, type InvitationInput } from './inbox.js'
 export { checkInboxNote, signInboxNote, type InboxNoteInput } from './inbox-note.js'
 export { checkInboxDelete, checkInboxRead, signInboxDelete, signInboxRead } from './inbox-requests.js'
 export { checkOperatorClaim, checkOperatorOrder, signOperatorClaim, signOperatorOrder } from './operator.js'

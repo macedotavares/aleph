@@ -111,11 +111,31 @@ describe('what leaves the key store', () => {
     if (!asked.ok) throw new Error(asked.reason)
     expect(await a.service.confirmSheet(asked.ask.map((place) => made.words[place - 1] ?? ''))).toEqual({ ok: true })
     await a.service.tick()
-    // Asking and approving.
+    // Asking and approving. The approval hands the laptop the person's key (#2262): at each point
+    // of it, the workspace's folder and the log hold no form of the person's seed or its words.
+    const person = seedOf(made.words.join(' '))
+    if (!(person instanceof Uint8Array)) throw new Error('the sheet does not read')
+    const personOnly: Secrets = {
+      seeds: [{ name: 'the person’s seed', ...seedForms(person) }],
+      runs: runsOf(made.words, 4).map((run) => ({ name: 'four neighbouring words of the sheet', run })),
+      passphrase: PASSPHRASE,
+    }
+    const leaksNow = (): string[] => [
+      ...filesUnder(ws).filter((file) => leaksIn(readFileSync(file), personOnly).length > 0),
+      ...lines.filter((line) => leaksIn(Buffer.from(line), personOnly).length > 0),
+    ]
     expect(await b.service.ask()).toEqual({ ok: true })
     const request = viewIn(await b.service.view(), 'none').request
     expect(await a.service.approve(request?.words ?? [])).toEqual({ ok: true, name: 'Ana’s laptop' })
+    const approvals = join(ws, '.aleph', 'identity', 'approvals')
+    const sealedKey: unknown = (JSON.parse(readFileSync(join(approvals, readdirSync(approvals)[0] ?? ''), 'utf8')) as { key?: unknown }).key
+    expect(typeof sealedKey).toBe('string')
+    expect(leaksNow()).toEqual([])
     await b.service.tick()
+    expect(viewIn(await b.service.state(), 'ready').holdsKey).toBe(true)
+    expect(leaksNow()).toEqual([])
+    await a.service.tick()
+    expect(leaksNow()).toEqual([])
     const device = viewIn(await b.service.state(), 'ready').devices.find((row) => row.thisDevice)?.device ?? ''
     // Removing, then recovering on a third computer.
     now += 60_000
@@ -123,8 +143,6 @@ describe('what leaves the key store', () => {
     expect(await c.service.recover(made.words.join(' '), PASSPHRASE, false)).toEqual({ ok: true })
     for (const computer of [a, b, c]) await computer.service.tick()
 
-    const person = seedOf(made.words.join(' '))
-    if (!(person instanceof Uint8Array)) throw new Error('the sheet does not read')
     const secrets: Secrets = {
       seeds: [
         { name: 'the person’s seed', ...seedForms(person) },

@@ -6,9 +6,10 @@
 // node's title, the sender's card and where the room is travel in a box sealed
 // under a key drawn for this one invitation. That key is wrapped for the
 // recipient's person key and for each of their computers, as a content key is
-// wrapped with an info of its own (`aleph-inbox-v1`), because a computer
-// approved with the code words holds no person key and must still read what
-// was sent. Each wrap names the key it is for, so a computer opens its own.
+// wrapped with an info of its own (`aleph-inbox-v1`), because a computer can
+// hold no person key, as one approved by an older build does, and must still
+// read what was sent. Each wrap names the key it is for, so a computer opens its
+// own.
 //
 // It holds no content key, no key of the node and no secret of a link. The
 // grant and the wrap that make the person a member are in the room's log, and
@@ -225,7 +226,7 @@ function withKeyIn<T>(doc: InboxInvitation, box: string, seed: Uint8Array, task:
   }
 }
 
-/** What an invitation says, read through `box`: the steps of `openInboxInvitation` after the wrap is found, which a passed box goes through too. */
+/** What an invitation says, read through `box`: the steps of `openInboxInvitation` after the wrap is found. */
 function openedThrough(doc: InboxInvitation, box: string, seed: Uint8Array, removals: readonly DeviceRemoval[]): OpenedInvitation {
   const opened = withKeyIn(doc, box, seed, (_key, held) => held)
   if (opened === null) return { ok: false, reason: 'bad-seal' }
@@ -254,33 +255,4 @@ function openedThrough(doc: InboxInvitation, box: string, seed: Uint8Array, remo
 export function openInboxInvitation(doc: InboxInvitation, seed: Uint8Array, known: { removals: readonly DeviceRemoval[] }): OpenedInvitation {
   const box = ownBox(doc, seed)
   return box === undefined ? { ok: false, reason: 'no-wrap' } : openedThrough(doc, box, seed, known.removals)
-}
-
-/**
- * What an invitation says on a computer the sender made no wrap for, opened with `seed`, that
- * computer's own, through a `box` another of the person's computers passed it
- * (`passInvitationKey`). `doc` passed `checkInboxInvitation` already. The answers are
- * `openInboxInvitation`'s but for `no-wrap`: a box for another seed, one that holds a false key
- * and a text that is no box each answer `bad-seal`. What it says is still proved by the sender,
- * who signed the sealed box that only the true key opens. Never throws for any `box`.
- */
-export function openPassedInvitation(doc: InboxInvitation, box: string, seed: Uint8Array, known: { removals: readonly DeviceRemoval[] }): OpenedInvitation {
-  return openedThrough(doc, box, seed, known.removals)
-}
-
-/**
- * The invitation's key wrapped for each of the computers in `to`, as the sender would have
- * wrapped it, by a computer that can open the invitation: through the sender's wrap for `seed`,
- * or through `box` when one is given, which another computer passed this one. `doc` passed
- * `checkInboxInvitation` already. A key that doesn't open the invitation is never passed on: the
- * answer is then empty, as it is when there is no wrap for `seed` and no `box`. A computer no
- * wrap can be made for is left out, as `invitationDevices` leaves it out.
- */
-export function passInvitationKey(doc: InboxInvitation, seed: Uint8Array, to: readonly PublicKeyHex[], box?: string): InvitationWrap[] {
-  const through = box ?? ownBox(doc, seed)
-  if (through === undefined) return []
-  const wrapped = withKeyIn(doc, through, seed, (key) =>
-    to.filter(takesWrap).map((other) => ({ to: other, box: Buffer.from(wrapFor(other, key, INBOX_INFO)).toString('base64') })),
-  )
-  return wrapped ?? []
 }

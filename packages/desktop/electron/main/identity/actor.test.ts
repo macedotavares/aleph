@@ -1,6 +1,7 @@
 // This computer as it acts for its person in a shared node (`actor.ts`), through the service.
 
 import { rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { present } from '@aleph/shared'
 import {
@@ -118,6 +119,8 @@ describe('this computer as it acts for its person', () => {
     const b = computer('Ana’s laptop')
     await setUp(a)
     await approveNew(a, b)
+    // Its approval handed it the key: it forgets it, as a computer approved by an older build never had it.
+    rmSync(join(b.dir, 'person.sealed'))
     const holder = present(await a.service.actor())
     const other = present(await b.service.actor())
     const forDevice = await holder.wrap({ room: ROOM, epoch: 0, to: other.device, kind: 'device', epochKey: epochKey() })
@@ -156,6 +159,8 @@ describe('this computer as it acts for its person', () => {
     const b = computer('Ana’s laptop')
     const words = await setUp(a)
     await approveNew(a, b)
+    // Its approval handed it the key: it forgets it, as a computer approved by an older build never had it.
+    rmSync(join(b.dir, 'person.sealed'))
     const holder = present(await a.service.actor())
     const other = present(await b.service.actor())
     const node = seedOfText('aleph test shared node')
@@ -212,6 +217,8 @@ describe('this computer as it acts for its person', () => {
     const b = mine.computer('Ana’s laptop')
     await setUp(a)
     await approveNew(a, b)
+    // Its approval handed it the key: it forgets it, as a computer approved by an older build never had it.
+    rmSync(join(b.dir, 'person.sealed'))
     const desktop = present(await a.service.actor())
     const laptop = present(await b.service.actor())
     const NODE = '019b5a10-0000-7000-8000-00000000b001'
@@ -227,7 +234,7 @@ describe('this computer as it acts for its person', () => {
     }
     const invitation = await sender.invite({ ...named, devices: [laptop.device], card, at: now })
     expect(checkInboxInvitation(invitation, desktop.person, { removals: [] })).toMatchObject({ ok: true, from: sender.person, room: ROOM, handle: 'bea' })
-    // The desktop holds the person's key; the laptop, approved with a code word, opens through the wrap made for its own.
+    // The desktop holds the person's key; the laptop, which holds its own alone, opens through the wrap made for it.
     const opened = { ok: true, relay: HELLO.relay, node: NODE, role: 'edit', title: 'Trip plan', cut: false, card }
     expect(await desktop.openInvitation(invitation)).toEqual(opened)
     expect(await laptop.openInvitation(invitation)).toEqual(opened)
@@ -237,19 +244,6 @@ describe('this computer as it acts for its person', () => {
     expect(await laptop.openInvitation(early)).toEqual({ ok: false, reason: 'no-wrap' })
     expect(await sender.openInvitation(invitation)).toEqual({ ok: false, reason: 'no-wrap' })
     expect(JSON.stringify(invitation)).not.toContain('Trip plan')
-    // The desktop passes the laptop the key of the early one, and the laptop opens it through that box, a false one before it.
-    const passed = await desktop.passKeys(early, [laptop.device])
-    expect(passed.map((wrap) => wrap.to)).toEqual([laptop.device])
-    const box = present(passed[0]).box
-    const falseBox = present((await desktop.passKeys(await sender.invite({ ...named, devices: [], card, at: now }), [laptop.device]))[0]).box
-    expect(await laptop.openInvitation(early, [falseBox, box])).toEqual(opened)
-    expect(await laptop.openInvitation(early, [falseBox])).toEqual({ ok: false, reason: 'no-wrap' })
-    // A computer that holds no wrap and no box has nothing to pass; with the box, or a wrap of its own, it passes the key on.
-    expect(await laptop.passKeys(early, [sender.device])).toEqual([])
-    expect(await laptop.passKeys(early, [sender.device], [falseBox])).toEqual([])
-    const onward = present((await laptop.passKeys(early, [sender.device], [falseBox, box]))[0]).box
-    expect(await sender.openInvitation(early, [onward])).toEqual(opened)
-    expect(await laptop.passKeys(invitation, [sender.device])).toMatchObject([{ to: sender.device }])
 
     // A read is the reader's device's own, and a delete names the invitation by when it was signed. Each carries a nonce of its own.
     const read = await laptop.inboxRead({ domain: 'aleph.example', at: now })
@@ -269,9 +263,8 @@ describe('this computer as it acts for its person', () => {
     await approveNew(a, b)
     const desktop = present(await a.service.actor())
     const laptop = present(await b.service.actor())
-    const yes = ['cd'.repeat(32)]
-    const note = await laptop.inboxNote({ domain: 'aleph.example', keys: [], yes, at: now })
-    expect(note.note).toEqual({ v: 1, person: desktop.person, domain: 'aleph.example', written_at: '2026-12-23T10:00:00Z', keys: [], yes })
+    const note = await laptop.inboxNote({ domain: 'aleph.example', at: now })
+    expect(note.note).toEqual({ v: 1, person: desktop.person, domain: 'aleph.example', written_at: '2026-12-23T10:00:00Z' })
     const removals = desktop.removalsFor(note.signer)
     expect(checkInboxNote(note, desktop.person, { removals })).toEqual({ ok: true, device: laptop.device, note: note.note })
     expect(checkInboxNote(note, publicKeyOf(seedOfText('aleph test person bea')), { removals })).toEqual({ ok: false, reason: 'wrong-person' })
@@ -302,6 +295,8 @@ describe('this computer as it acts for its person', () => {
     const stale = present(await b.service.actor())
     await a.service.remove(removed)
     await b.service.tick()
+    // Its approval handed it the key, which it forgets before it asks again.
+    expect(await b.service.forgetKey()).toEqual({ ok: true })
     const words = await asks(b)
     await a.service.approve(words)
     await b.service.tick()

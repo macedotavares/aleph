@@ -90,7 +90,13 @@ describe('a node shared with a handle', () => {
     // Nothing of it is in Bea's index, her nodes, her folder or her app data: the request is read from the invitation alone.
     expect(b.text(TRIP)).toBeUndefined()
     expect(await b.service.nodes()).toEqual([])
-    expect(readdirSync(b.folder)).toEqual(['home.org'])
+    // The one note in her folder names her instance, for a computer she approves later.
+    expect(readdirSync(b.folder, { recursive: true, encoding: 'utf8' }).sort()).toEqual([
+      '.aleph',
+      join('.aleph', 'inbox-notes'),
+      join('.aleph', 'inbox-notes', `${beaLaptop.key}.json`),
+      'home.org',
+    ])
     expect(existsSync(join(b.indexDir, 'shared', TRIP))).toBe(false)
     // Ana reads that Bea hasn't accepted, and doesn't know Bea has it already.
     expect(await beaAtAna(a)).toMatchObject({ role: 'edit', handle: 'bea', domain: TEST_INSTANCE, waiting: true })

@@ -1,22 +1,20 @@
 // The notes a person's computers leave each other about their inbox
 // (docs/plans/network-1-people.md, section 10), first as one computer writes
 // and reads them over a folder of its own, then between two computers over a
-// real relay and an instance in the test's process (`test-instance.ts`): an
-// invitation made before a computer was approved shows there once another of
-// the person's passed its key. Ana shares "Trip plan" with Bea, whose laptop
-// holds her person key and whose desktop, approved with the code words, holds
-// its own key alone. Every person is invented.
+// real relay and an instance in the test's process (`test-instance.ts`): a
+// computer approved with the code words learns from a note which instance the
+// inbox is on. Ana shares "Trip plan" with Bea, whose laptop and desktop both
+// hold her person key. Every person is invented.
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { makeInboxInvitation, makeProfile, makeRemoval, signInboxNote, signProfile } from '@aleph/identity'
-import type { DeviceRemoval, InboxInvitation, InboxNote, NetworkRequest } from '@aleph/shared'
-import { ana, anaDesktop, bea, beaDesktop, beaLaptop, cai, caiLaptop, tripPlan, type Device } from '../../../../relay/src/test-support/parties.js'
+import { makeRemoval, signInboxNote } from '@aleph/identity'
+import type { DeviceRemoval, InboxNote, NetworkRequest } from '@aleph/shared'
+import { ana, anaDesktop, bea, beaDesktop, beaLaptop, cai, caiLaptop, type Device } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import type { Actor } from '../identity/actor.js'
-import { hashText } from '../org-file-state.js'
 import { InboxNotes } from './inbox-notes.js'
 import type { Wait } from './relay-client.js'
 import { readInbox, requestAt, testInstance, type TestInstance } from './test-instance.js'
@@ -40,17 +38,8 @@ const roots: string[] = []
 const notesDir = (folder: string): string => join(folder, '.aleph', 'inbox-notes')
 const noteFile = (folder: string, device: Device): string => join(notesDir(folder), `${device.key}.json`)
 const readNote = (folder: string, device: Device): InboxNote => JSON.parse(readFileSync(noteFile(folder, device), 'utf8')) as InboxNote
-/** The computers a note in `folder` by `device` passes a key to, and the invitations it passes. */
-const passedIn = (folder: string, device: Device): Array<[string, string]> => readNote(folder, device).note.keys.map(({ of, to }) => [of, to])
 /** Tells a file from one written over it since: each write renames a new file into place. */
 const fileId = (folder: string, device: Device): number => statSync(noteFile(folder, device)).ino
-
-/** An invitation of Ana's to Bea for "Trip plan", its key wrapped for Bea's person key and for `devices`. */
-function invitationFor(devices: string[], at = AT): InboxInvitation {
-  const card = signProfile(makeProfile({ author: ana.key, name: 'Ana Lima', issuedAt: AT }), anaDesktop.seed, anaDesktop.proof)
-  const where = { handle: 'ana', domain: TEST_INSTANCE, room: tripPlan.key, relay: 'wss://relay.example/v1/relay', node: TRIP }
-  return makeInboxInvitation({ to: bea.key, devices, ...where, role: 'edit', title: 'Trip plan', card, at }, anaDesktop.seed, anaDesktop.proof)
-}
 
 /** One computer's notes over a folder that holds a workspace. `notes` is what it noted. */
 interface OneComputer {
@@ -66,22 +55,29 @@ function folderOfOne(): string {
   return folder
 }
 
-/** Bea's laptop, or her desktop, which holds its own key alone, over `folder`. */
+/** Bea's laptop, or her desktop, over `folder`. */
 function computer(
   folder: string | null,
   device: Device,
-  options: { devices?: () => readonly string[]; removals?: () => DeviceRemoval[]; held?: () => boolean; clock?: () => number } = {},
+  options: {
+    devices?: () => readonly string[]
+    removals?: () => DeviceRemoval[]
+    held?: () => boolean
+    home?: () => string
+    clock?: () => number
+  } = {},
 ): OneComputer {
   const {
     devices = () => [beaLaptop.key, beaDesktop.key].filter((key) => key !== device.key),
     removals = () => [],
     held = () => true,
+    home = () => TEST_INSTANCE,
     clock = () => AT,
   } = options
-  const actor = testActor(bea, device, 'Bea Sousa', { holdsPersonKey: device === beaLaptop, removals })
+  const actor = testActor(bea, device, 'Bea Sousa', { removals })
   const noted: string[] = []
   const note = (what: string, code: string): void => void noted.push(`${what}: ${code}`)
-  return { notes: new InboxNotes({ actor, folder: () => folder, devices, home: () => TEST_INSTANCE, held, clock, note }), actor, noted }
+  return { notes: new InboxNotes({ actor, folder: () => folder, devices, home, held, clock, note }), actor, noted }
 }
 
 /** `text` as the file `name` of the folder's notes. */
@@ -92,63 +88,46 @@ function plant(folder: string, name: string, text: string): string {
   return path
 }
 
-const signedBy = (device: Device, domain: string): string => JSON.stringify(signInboxNote({ domain, keys: [], yes: [], at: AT }, device.seed, device.proof))
+const signedBy = (device: Device, domain: string): string => JSON.stringify(signInboxNote({ domain, at: AT }, device.seed, device.proof))
 
 describe('the notes of one computer', () => {
   afterEach(() => {
     removeRoots(roots)
   })
 
-  it('pass an invitation’s key to a computer its sender made no wrap for, which opens it, and to no other', async () => {
+  it('are written again only when the instance changed, and a restart writes nothing over one that stands', async () => {
     const folder = folderOfOne()
-    const [early, late] = [invitationFor([]), invitationFor([beaDesktop.key], AT + 1000)]
-    const [laptop, desktop] = [computer(folder, beaLaptop), computer(folder, beaDesktop)]
-    await laptop.notes.pass([early, late])
-    expect(readNote(folder, beaLaptop).note).toMatchObject({ person: bea.key, domain: TEST_INSTANCE, yes: [] })
-    expect(passedIn(folder, beaLaptop)).toEqual([[hashText(early.sig), beaDesktop.key]])
-    expect(await desktop.actor.openInvitation(early, desktop.notes.boxes(early))).toMatchObject({ ok: false, reason: 'no-wrap' })
-    expect([desktop.notes.look(), desktop.notes.look()]).toEqual([true, false])
-    expect(await desktop.actor.openInvitation(early, desktop.notes.boxes(early))).toMatchObject({ ok: true, title: 'Trip plan' })
-    expect([desktop.notes.boxes(late), desktop.notes.domain(), laptop.notes.domain()]).toEqual([[], TEST_INSTANCE, null])
-    expect([laptop.noted, desktop.noted]).toEqual([[], []])
-  })
-
-  it('are written again only when what they say changed, and a restart keeps the boxes they hold', async () => {
-    const folder = folderOfOne()
-    const early = invitationFor([])
-    const first = computer(folder, beaLaptop)
-    await first.notes.pass([early])
+    await computer(folder, beaLaptop).notes.say()
     const [written, { note }] = [fileId(folder, beaLaptop), readNote(folder, beaLaptop)]
-    await first.notes.pass([early])
-    const again = computer(folder, beaLaptop, { clock: () => AT + 60_000 })
-    const passKeys = vi.spyOn(again.actor, 'passKeys')
+    expect(note).toEqual({ v: 1, person: bea.key, domain: TEST_INSTANCE, written_at: '2026-12-26T10:00:00Z' })
+    let home = TEST_INSTANCE
+    const again = computer(folder, beaLaptop, { clock: () => AT + 60_000, home: () => home })
+    const signed = vi.spyOn(again.actor, 'inboxNote')
     expect(again.notes.look()).toBe(false)
-    await again.notes.pass([early])
+    await again.notes.say()
     expect(fileId(folder, beaLaptop)).toBe(written)
-    expect(passKeys).not.toHaveBeenCalled()
-    await again.notes.pass([])
-    expect(readNote(folder, beaLaptop).note).toEqual({ ...note, written_at: '2026-12-26T10:01:00Z', keys: [] })
+    expect(signed).not.toHaveBeenCalled()
+    home = 'pub.example'
+    await again.notes.say()
+    expect(readNote(folder, beaLaptop).note).toEqual({ ...note, domain: 'pub.example', written_at: '2026-12-26T10:01:00Z' })
   })
 
   it('are put back after the folder lost the file, or holds an older copy or another text in its place', async () => {
     const folder = folderOfOne()
-    let now = AT
-    const { notes, noted } = computer(folder, beaLaptop, { clock: () => now })
-    await notes.pass([])
+    let [now, home] = [AT, TEST_INSTANCE]
+    const { notes, noted } = computer(folder, beaLaptop, { clock: () => now, home: () => home })
+    await notes.say()
     const older = readFileSync(noteFile(folder, beaLaptop), 'utf8')
-    now += 60_000
-    const early = invitationFor([])
-    await notes.pass([early])
-    const { keys } = readNote(folder, beaLaptop).note
+    ;[now, home] = [AT + 60_000, 'pub.example']
+    await notes.say()
     rmSync(noteFile(folder, beaLaptop))
     for (const text of [null, older, 'cut sh']) {
       if (text !== null) plant(folder, `${beaLaptop.key}.json`, text)
       expect(notes.look()).toBe(false)
-      await notes.pass([early])
-      // The very boxes it held before: nothing was taken from what stood in its place.
-      expect(readNote(folder, beaLaptop).note.keys).toEqual(keys)
+      await notes.say()
+      // The instance it said last: nothing was taken from what stood in its place.
+      expect(readNote(folder, beaLaptop).note.domain).toBe('pub.example')
     }
-    expect(keys).toHaveLength(1)
     expect(noted).toEqual([])
   })
 
@@ -156,15 +135,14 @@ describe('the notes of one computer', () => {
     const folder = folderOfOne()
     const removals: DeviceRemoval[] = []
     let devices = [beaLaptop.key]
-    const early = invitationFor([])
-    await computer(folder, beaLaptop).notes.pass([early])
+    await computer(folder, beaLaptop).notes.say()
     const desktop = computer(folder, beaDesktop, { removals: () => removals, devices: () => devices })
     expect(desktop.notes.look()).toBe(true)
-    expect(desktop.notes.boxes(early)).toHaveLength(1)
+    expect(desktop.notes.domain()).toBe(TEST_INSTANCE)
     removals.push(makeRemoval(bea.seed, beaLaptop.key, AT))
     devices = []
     expect(desktop.notes.look()).toBe(true)
-    expect([desktop.notes.boxes(early), desktop.notes.domain(), existsSync(noteFile(folder, beaLaptop))]).toEqual([[], null, false])
+    expect([desktop.notes.domain(), existsSync(noteFile(folder, beaLaptop))]).toEqual([null, false])
     expect(desktop.noted).toEqual([])
   })
 
@@ -186,43 +164,33 @@ describe('the notes of one computer', () => {
     expect(noted).toEqual([])
   })
 
-  it('aren’t written with no other computer, no workspace open or no handle held, and one the person had goes with their last other computer', async () => {
+  it('are written once the computer goes by a handle with a workspace open, with no other computer too, and with no workspace or no handle are not', async () => {
     const folder = folderOfOne()
-    await computer(folder, beaLaptop, { devices: () => [] }).notes.pass([invitationFor([])])
-    await computer(folder, beaLaptop, { held: () => false }).notes.pass([invitationFor([])])
-    await computer(null, beaLaptop).notes.pass([invitationFor([])])
+    await computer(null, beaLaptop).notes.say()
+    let [held, devices] = [false, [] as string[]]
+    const { notes } = computer(folder, beaLaptop, { held: () => held, devices: () => devices })
+    await notes.say()
     expect(readdirSync(folder)).toEqual(['home.org'])
-    let devices = [beaDesktop.key]
-    const { notes } = computer(folder, beaLaptop, { devices: () => devices })
-    await notes.pass([invitationFor([])])
+    held = true
+    await notes.say()
     expect(readdirSync(notesDir(folder))).toEqual([`${beaLaptop.key}.json`])
-    devices = []
-    await notes.pass([invitationFor([])])
-    expect(readdirSync(notesDir(folder))).toEqual([])
+    // Another computer approved, and then none again: the note stays through both.
+    for (const others of [[beaDesktop.key], []]) {
+      devices = others
+      notes.look()
+      await notes.say()
+      expect(readdirSync(notesDir(folder))).toEqual([`${beaLaptop.key}.json`])
+    }
   })
 
-  it('pass no key to a computer that was removed, and keep the boxes of the others', async () => {
-    const folder = folderOfOne()
-    // A third computer, which another person's key stands for here.
-    let devices = [beaDesktop.key, caiLaptop.key]
-    const { notes } = computer(folder, beaLaptop, { devices: () => devices })
-    const early = invitationFor([])
-    await notes.pass([early])
-    const [first, second] = readNote(folder, beaLaptop).note.keys
-    expect([first?.to, second?.to]).toEqual([beaDesktop.key, caiLaptop.key])
-    devices = [caiLaptop.key]
-    await notes.pass([early])
-    expect(readNote(folder, beaLaptop).note.keys).toEqual([second])
-  })
-
-  it('note a failure by its code alone, and are written at the next pass', async () => {
+  it('note a failure by its code alone, and are written at the next say', async () => {
     const folder = folderOfOne()
     const { notes, actor, noted } = computer(folder, beaLaptop)
     vi.spyOn(actor, 'inboxNote').mockRejectedValueOnce(Object.assign(new Error('/Users/bea/Notes'), { name: 'ActorError' }))
-    await notes.pass([invitationFor([])])
+    await notes.say()
     expect([noted, existsSync(noteFile(folder, beaLaptop))]).toEqual([['inbox-notes: ActorError'], false])
-    await notes.pass([invitationFor([])])
-    expect(passedIn(folder, beaLaptop)).toHaveLength(1)
+    await notes.say()
+    expect(readNote(folder, beaLaptop).note.domain).toBe(TEST_INSTANCE)
   })
 })
 
@@ -244,10 +212,9 @@ function start(actor: Actor, text: string, knows: Knows = instance): Member {
 }
 
 const startAna = (): Member => start(testActor(ana, anaDesktop, 'Ana Lima'), TRIP_WORKSPACE)
-/** Bea's two computers, each of which knows of the other. */
+/** Bea's two computers, each of which holds her person key and knows of the other. */
 const startLaptop = (knows?: Knows): Member => start(testActor(bea, beaLaptop, 'Bea Sousa', { devices: () => [beaDesktop.key] }), EMPTY_WORKSPACE, knows)
-const startDesktop = (knows?: Knows): Member =>
-  start(testActor(bea, beaDesktop, 'Bea Sousa', { devices: () => [beaLaptop.key], holdsPersonKey: false }), EMPTY_WORKSPACE, knows)
+const startDesktop = (knows?: Knows): Member => start(testActor(bea, beaDesktop, 'Bea Sousa', { devices: () => [beaLaptop.key] }), EMPTY_WORKSPACE, knows)
 
 /** Ana shares the trip plan with Bea by her handle. */
 async function shareWithBea(a: Member, typed = '@bea'): Promise<void> {
@@ -257,7 +224,6 @@ async function shareWithBea(a: Member, typed = '@bea'): Promise<void> {
 }
 
 const requestsOf = async (one: Member): Promise<NetworkRequest[]> => (await one.service.state()).requests
-const inboxOfBea = (): number => instance.inbox(bea.key).length
 
 /** Every file under `folder`, as text. */
 const filesOf = (folder: string): string[] =>
@@ -288,61 +254,6 @@ describe('a request on a computer approved after it was made', () => {
   beforeEach(startWorld)
   afterEach(endWorld)
 
-  it('can be declined there, and the key that opened it leaves the other’s note', async () => {
-    const [a, laptop] = [startAna(), startLaptop()]
-    await shareWithBea(a)
-    await requestAt(laptop)
-    expect(passedIn(laptop.folder, beaLaptop).map(([, to]) => to)).toEqual([beaDesktop.key])
-    const desktop = startDesktop()
-    carryFolder(laptop, desktop)
-    const request = await requestAt(desktop)
-    expect(request).toMatchObject({ node: TRIP, title: 'Trip plan', from: { name: 'Ana Lima' } })
-    expect(await desktop.service.network({ do: 'decline', room: request.room, from: ana.key })).toEqual({ ok: true })
-    await until('the invitation is deleted', async () => (await readInbox(desktop)).length === 0 && inboxOfBea() === 0)
-    expect(await readInbox(laptop)).toEqual([])
-    expect(readNote(laptop.folder, beaLaptop).note.keys).toEqual([])
-    expect(laptop.notes).toEqual([])
-  }, 60_000)
-
-  it('has its key out of the note once it is withdrawn, and a later one for the node is passed a key of its own', async () => {
-    const [a, laptop] = [startAna(), startLaptop()]
-    await shareWithBea(a)
-    await requestAt(laptop)
-    const [first] = passedIn(laptop.folder, beaLaptop)
-    expect(await a.service.network({ do: 'remove', node: TRIP, person: bea.key })).toMatchObject({ ok: true })
-    await until('Ana’s Aleph took the invitation back', async () => {
-      await a.service.inbox()
-      return inboxOfBea() === 0
-    })
-    expect(await readInbox(laptop)).toEqual([])
-    expect(passedIn(laptop.folder, beaLaptop)).toEqual([])
-    vi.setSystemTime(Date.now() + 1000)
-    await shareWithBea(a)
-    await requestAt(laptop)
-    const [second] = passedIn(laptop.folder, beaLaptop)
-    expect(second?.[1]).toBe(beaDesktop.key)
-    expect(second?.[0]).not.toBe(first?.[0])
-  }, 60_000)
-
-  it('is passed no key while its sender is blocked, and opens there after the unblock', async () => {
-    const [a, laptop] = [startAna(), startLaptop()]
-    await shareWithBea(a)
-    const { room } = await requestAt(laptop)
-    expect(await laptop.service.network({ do: 'block', room, from: ana.key })).toEqual({ ok: true })
-    await until('the invitation was held back', async () => (await readInbox(laptop)).length === 0 && inboxOfBea() === 0)
-    expect(readNote(laptop.folder, beaLaptop).note.keys).toEqual([])
-    const desktop = startDesktop()
-    carryFolder(laptop, desktop)
-    expect(await readInbox(desktop)).toEqual([])
-    expect(desktop.notes).toEqual([])
-    vi.setSystemTime(Date.now() + 1000)
-    expect(await laptop.service.network({ do: 'unblock', person: ana.key })).toEqual({ ok: true })
-    await requestAt(laptop)
-    expect(passedIn(laptop.folder, beaLaptop).map(([, to]) => to)).toEqual([beaDesktop.key])
-    carryFolder(laptop, desktop)
-    expect(await requestAt(desktop)).toMatchObject({ title: 'Trip plan', from: { person: ana.key, blocked: false } })
-  }, 60_000)
-
   it('leaves no title, name or handle in either computer’s folder', async () => {
     const [a, laptop] = [startAna(), startLaptop()]
     await shareWithBea(a)
@@ -355,26 +266,6 @@ describe('a request on a computer approved after it was made', () => {
     // The laptop's note in both folders, and the desktop's own, beside the two empty `home.org`.
     expect(texts.filter((text) => text !== '')).toHaveLength(3)
     for (const word of ['Trip plan', 'Ana Lima', '@ana', '"ana"']) expect(texts.some((text) => text.includes(word))).toBe(false)
-  }, 60_000)
-
-  it('makes the looks at the folder that wait for its key cost no opening, no write and no request while nothing changed', async () => {
-    const [a, laptop] = [startAna(), startLaptop()]
-    await shareWithBea(a)
-    await requestAt(laptop)
-    const desktop = startDesktop()
-    await readInbox(desktop)
-    await until('the desktop wrote its note, and its wait at the instance ended', () => existsSync(noteFile(desktop.folder, beaDesktop)))
-    await readInbox(desktop)
-    const spies = (['openInvitation', 'passKeys', 'inboxNote', 'inboxRead'] as const).map((call) => vi.spyOn(desktop.actor, call))
-    const [asked, written] = [instance.asked.length, fileId(desktop.folder, beaDesktop)]
-    // Three looks and more, at 0.3 s each.
-    await new Promise((done) => setTimeout(done, 1200))
-    expect(spies.map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0, 0])
-    expect([instance.asked.length, fileId(desktop.folder, beaDesktop)]).toEqual([asked, written])
-    // A look finds the key once the folder brings it, and still asks the instance nothing.
-    carryFolder(laptop, desktop)
-    await until('the request shows', async () => (await requestsOf(desktop)).length === 1, 3000)
-    expect(spies.map((spy) => spy.mock.calls.length)).toEqual([1, 0, 0, 0])
   }, 60_000)
 })
 
@@ -394,10 +285,12 @@ describe('a new computer, where its person never set up their handle', () => {
   const laptopElsewhere = (): Member => startLaptop({ fetch: instance.fetch, home: ELSEWHERE })
   const newDesktop = (): Member => startDesktop({ fetch: instance.fetch, held: false })
 
-  it('learns the instance from another computer’s note, and shows what waits there', async () => {
+  it('learns the instance from another computer’s note, and shows what waits there, with that computer stopped', async () => {
     const [a, laptop] = [startAna(), laptopElsewhere()]
     await shareWithBea(a, `@bea@${ELSEWHERE}`)
     await requestAt(laptop)
+    members = members.filter((one) => one !== laptop)
+    await laptop.close()
     const reads = instance.count('/inbox/read')
     const desktop = newDesktop()
     expect(await readInbox(desktop)).toEqual([])
@@ -413,10 +306,11 @@ describe('a new computer, where its person never set up their handle', () => {
 
   it('shows a request made after it was approved, which its sender wrapped for it', async () => {
     const [a, laptop] = [startAna(), laptopElsewhere()]
-    await until('the laptop wrote its note', () => existsSync(noteFile(laptop.folder, beaLaptop)))
+    await readInbox(laptop)
+    const reads = instance.count('/inbox/read')
     const desktop = newDesktop()
     carryFolder(laptop, desktop)
-    await until('the desktop read the inbox', () => existsSync(noteFile(desktop.folder, beaDesktop)))
+    await until('the desktop read the inbox', () => instance.count('/inbox/read') > reads)
     await shareWithBea(a, `@bea@${ELSEWHERE}`)
     expect(await requestAt(desktop)).toMatchObject({ node: TRIP, title: 'Trip plan' })
     expect(instance.inbox(bea.key)[0]?.invitation.wraps.map((wrap) => wrap.to)).toContain(beaDesktop.key)

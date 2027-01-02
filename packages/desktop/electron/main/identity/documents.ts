@@ -11,6 +11,8 @@
 import {
   CLOCK_SKEW_MS,
   REQUEST_LIFE_MS,
+  WRAP_BOX,
+  type DeviceApproval,
   type DeviceHolder,
   type DevicePlatform,
   type DeviceRecord,
@@ -51,6 +53,19 @@ export function recordOf(value: unknown, person: PublicKeyHex | null, device: Pu
   if (typeof name !== 'string' || Array.from(name).length > NAME_LIMIT || !isPlatform(platform)) return null
   if (seal !== null && typeof seal !== 'string') return null
   return { v: 1, statement, name, platform, seal }
+}
+
+/**
+ * The approval of `device` that `value` holds, by any person: `recordOf`'s
+ * record, with the person's key sealed for that device (`key`, base64 of a
+ * 92-byte box). What the box holds is checked by the one computer that can
+ * open it, the one it was sealed for (`openPersonKey`). A record with no box
+ * is no approval.
+ */
+export function approvalOf(value: unknown, person: PublicKeyHex | null, device: PublicKeyHex): DeviceApproval | null {
+  const record = recordOf(value, person, device)
+  if (record === null || !isObject(value) || typeof value.key !== 'string' || !WRAP_BOX.test(value.key)) return null
+  return { ...record, key: value.key }
 }
 
 /** The statement of `person` that `device` holds the person's key, from `value`, or null. */

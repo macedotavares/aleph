@@ -13,7 +13,8 @@ import { IdentityError, WordsField } from './PassphraseDialog.js'
 // the words do: the computer's name appears in the toast once it is approved.
 // A wrong set costs one of five tries, and the error line says how many are
 // left; the last wrong one ends the request, and the new computer asks again
-// with new words. The words live in the field alone.
+// with new words. The words live in the field alone. Approving hands the new
+// computer the person's key, which the dialog says.
 
 export function ApproveDeviceDialog({ onClose }: { onClose: () => void }) {
   const [typed, setTyped] = useState('')
@@ -36,7 +37,10 @@ export function ApproveDeviceDialog({ onClose }: { onClose: () => void }) {
       title="Approve a computer"
       body={
         <>
-          <p>Type the five words the other computer shows. Once approved, it can publish and share as you.</p>
+          <p>
+            Type the five words the other computer shows. Once approved, it holds your key: it can publish and share as you, and approve or remove your other
+            computers.
+          </p>
           <div className="identity-fields">
             <WordsField label="Words on the other computer" value={typed} onChange={setTyped} onEnter={() => void send()} />
           </div>

@@ -3,7 +3,8 @@
 // it when she opens Network, she accepts it, and both write in the same rows; with Network closed, her Aleph's wait at
 // her instance shows it within seconds (docs/formats/instance-api.md, Waiting for a change); and Cai, with nothing set up, joins by an
 // invitation link with a name alone, then takes his handle with his first Share…; a computer Bea approves after the
-// share shows the request and opens the node (docs/plans/network-1-people.md, section 10, backlog #2262); and Network says when a person's own
+// share holds her key from its approval, and shows the request and opens the node with Ana's computer and Bea's
+// first one quit (docs/plans/network-1-people.md, section 10, backlog #2262); and Network says when a person's own
 // instance can't be reached to read what was shared with them. Each test starts an instance that gives handles, keeps the inboxes and runs the
 // relay, and its copies (`network-support.ts`), and stops them after. Then what Bea keeps and is told once a node shared by
 // handle ends for her (docs/plans/kept-copy.md, backlog #2345): a copy of her own where she placed it or wrote in it, a notice
@@ -65,7 +66,7 @@ import {
 } from './shared-node-support.js'
 import { inkIn, textInk } from './ink.js'
 import { lineEndKey } from './line-keys.js'
-import { gotoSection, launchPeer, workspaceText, type Peer, type Workspace } from './workspace.js'
+import { gotoSection, launchPeer, quitApp, workspaceText, type Peer, type Workspace } from './workspace.js'
 
 /** Bea's own "Garden jobs", which her Notebook holds as it starts. */
 const GARDEN = '7b000000-0000-4000-8000-000000000001'
@@ -536,18 +537,22 @@ test.describe('sharing with a person', () => {
 
   test('a computer Bea approves after Ana shared with her shows the request, and Accept opens the node there', async () => {
     await withStand(async (stand) => {
-      const { beas } = await sharedAndWaiting(stand)
+      const { anas, beas } = await sharedAndWaiting(stand)
       let peer: Peer | undefined
       try {
         peer = await launchPeer(beas, { env: sharingEnv(stand.relay) })
         const p = peer.page
         await openIdentity(p)
         await approveByWords(beas.page, await asks(beas, peer, PASSPHRASE))
-        await expect(p.getByRole('button', { name: 'Keep my key here too', exact: true })).toBeVisible({ timeout: WITHIN_A_TICK })
+        await expect(p.getByRole('button', { name: 'Approve a computer…', exact: true })).toBeVisible({ timeout: WITHIN_A_TICK })
         await p.keyboard.press('Escape')
         await expect(p.locator('.settings-pane')).toHaveCount(0)
 
-        // Bea's first copy passes the key through the folder, which the new one looks at every 15 seconds.
+        // Neither Ana's computer nor Bea's first is needed from here on: both are quit, and the stand removes what they kept.
+        await quitApp(anas.app)
+        await quitApp(beas.app)
+
+        // The approval brought the key, and the note Bea's first copy left in the folder names her instance.
         await gotoSection(p, 'Network')
         await expect(group(p, 'Requests')).toContainText('Trip plan', { timeout: 90_000 })
         await group(p, 'Requests').getByRole('button', { name: 'Accept', exact: true }).click()

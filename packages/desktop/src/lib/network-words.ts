@@ -193,7 +193,7 @@ export const inboxAwayLine = ({ domain, newer }: InboxAway): string =>
 
 /** Network's line while this computer waits for another to approve it, when nothing shared with the person can arrive here. */
 export const APPROVAL_WAITING_LINE =
-  'This computer is waiting for approval. Nodes people share with you show here once you approve it in Settings › Identity on a computer that holds your key.'
+  'This computer is waiting for approval. Nodes people share with you show here once you approve it in Settings › Identity on another of your computers.'
 
 /** Where a passphrase locks this person's key: what waits for it, and the button that asks. */
 export const UNLOCK = {

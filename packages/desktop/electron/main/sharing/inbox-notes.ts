@@ -1,36 +1,25 @@
 // The notes a person's computers leave each other about the person's inbox
-// (docs/plans/network-1-people.md, section 10). A sender wraps an invitation's
-// key for the person's key and for the computers they knew of, so a computer
-// approved later with the code words can't open it. Another of the person's
-// computers passes it the key here, in the box the sender would have made, and
-// the instance the inbox is on, which it has no other way to learn.
+// (docs/plans/network-1-people.md, section 10). A computer approved with the
+// code words knows no instance, so it reads no inbox. Each computer that goes by
+// a handle says here which instance the inbox is on, and a new one takes it.
 //
 // A note is one file in the open workspace's folder,
 // `.aleph/inbox-notes/<device key>.json`, which that computer alone writes,
 // whether or not it writes the org files, so a folder sync has nothing to
-// merge. It names an invitation by the hash of its signature and never holds a
-// title, a name or a handle, sealed or not.
+// merge. It never holds a title, a name or a handle. It is written with or
+// without another computer of the person's, so it is in the folder before any
+// approval.
 //
 // Anyone with the folder can write a file there, so a note is taken only when a
 // device this person vouches for signed it, no removal names that device, and
 // the file goes by that device's key. A removed computer's file is deleted. Any
 // other that isn't a note for this person is left where it is: the folder may
-// be one two people use. What a passed key opens is still proved by the
-// invitation's sender, and a false key opens nothing.
+// be one two people use.
 
 import { readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { checkInboxNote } from '@aleph/identity'
-import {
-  MOST_NOTE_KEYS,
-  placeholderOfEntry,
-  type InboxInvitation,
-  type InboxNoteBody,
-  type InboxNoteCheck,
-  type InboxNoteKey,
-  type PublicKeyHex,
-  type SignerProof,
-} from '@aleph/shared'
+import { placeholderOfEntry, type InboxNoteBody, type InboxNoteCheck, type PublicKeyHex, type SignerProof } from '@aleph/shared'
 import type { Actor } from '../identity/actor.js'
 import { hashText } from '../org-file-state.js'
 import { readText, writeCopyText } from '../workspace-files.js'
@@ -39,7 +28,7 @@ import { SETTINGS_DIR } from '../workspace-settings.js'
 
 const NOTES_DIR = 'inbox-notes'
 const NAME = /^([0-9a-f]{64})\.json$/u
-/** The largest file read, in bytes: a note of the most keys is under 400 KB. */
+/** The largest file read, in bytes. A note is under 2 KB. */
 const MOST_BYTES = 512 * 1024
 
 export interface NotesHost {
@@ -57,9 +46,6 @@ export interface NotesHost {
 
 /** One file as a look found it. `unread`: a sync service keeps it online only, or it won't open now. */
 type Met = { kind: 'text'; text: string; sha256: string } | { kind: 'missing' | 'unread' }
-
-/** How a note names an invitation (`InboxNoteKey.of`). */
-const nameOf = (invitation: InboxInvitation): string => hashText(invitation.sig)
 
 /** Whether two notes say the same, whenever each was written. */
 const saysTheSame = (a: InboxNoteBody, b: InboxNoteBody): boolean => JSON.stringify({ ...a, written_at: '' }) === JSON.stringify({ ...b, written_at: '' })
@@ -83,7 +69,7 @@ export class InboxNotes {
   private ownUnread = false
   /** The person's other computers at the last look. */
   private known = ''
-  private passing: Promise<void> = Promise.resolve()
+  private saying: Promise<void> = Promise.resolve()
 
   constructor(private readonly host: NotesHost) {}
 
@@ -172,8 +158,9 @@ export class InboxNotes {
   }
 
   /**
-   * This computer's own file. It is taken at a start, which keeps the boxes it holds, and when it is no older than what
-   * this computer last said. An older copy someone put there, or another text, stands until the next `pass` writes over it.
+   * This computer's own file. It is taken at a start, so a note that stands isn't written again, and when it is no older
+   * than what this computer last said. An older copy someone put there, or another text, stands until the next `say`
+   * writes over it.
    */
   private lookAtOwn(found: Met): void {
     this.ownUnread = found.kind === 'unread'
@@ -189,12 +176,6 @@ export class InboxNotes {
 
   // --- what the notes say ------------------------------------------------------------
 
-  /** Each box the person's other computers passed this one for `invitation`. */
-  boxes(invitation: InboxInvitation): string[] {
-    const [of, { device }] = [nameOf(invitation), this.host.actor]
-    return [...this.accepted.values()].flatMap(({ keys }) => keys.filter((key) => key.of === of && key.to === device).map((key) => key.box))
-  }
-
   /** The instance the person's inbox is on, as the latest note of another of their computers says; null with no note. */
   domain(): string | null {
     let latest: InboxNoteBody | null = null
@@ -204,61 +185,35 @@ export class InboxNotes {
 
   // --- writing -----------------------------------------------------------------------
 
-  /** This computer's note brought in line with `pending`, the invitations the person may still answer and this computer opened. One at a time. */
-  pass(pending: readonly InboxInvitation[]): Promise<void> {
-    this.passing = this.passing
-      .then(() => this.passOnce(pending))
+  /** This computer's note written when what it says changed: the instance, for a computer approved after this one. One at a time. */
+  say(): Promise<void> {
+    this.saying = this.saying
+      .then(() => this.sayOnce())
       .catch((error: unknown) => {
-        // A key store that can't sign now, most likely, or a folder that can't be written: the next pass tries again. A path names a person, so the code alone is noted.
+        // A key store that can't sign now, most likely, or a folder that can't be written: the next say tries again. A path names a person, so the code alone is noted.
         this.host.note('inbox-notes', (error as NodeJS.ErrnoException).code ?? (error instanceof Error ? error.name : 'failed'))
       })
-    return this.passing
+    return this.saying
   }
 
-  private async passOnce(pending: readonly InboxInvitation[]): Promise<void> {
-    const { actor, devices, home, held, clock } = this.host
+  private async sayOnce(): Promise<void> {
+    const { actor, home, held, clock } = this.host
     const folder = this.host.folder()
     if (folder === null || this.ownUnread || !held()) return
-    const others = [...devices()]
-    if (others.length === 0) {
-      if (this.ownFile !== null) this.drop(folder, actor.device)
-      return
-    }
-    const said = { domain: home(), keys: await this.keysFor(pending, others), yes: [] }
-    const stands = this.own !== null && this.ownFile !== null && this.ownFile === this.ownText
-    if (stands && this.own !== null && saysTheSame(this.own, { ...this.own, ...said })) return
-    const signed = await actor.inboxNote({ ...said, at: clock() })
+    const domain = home()
+    const stands = this.ownFile !== null && this.ownFile === this.ownText
+    if (stands && this.own?.domain === domain) return
+    const signed = await actor.inboxNote({ domain, at: clock() })
     const text = `${JSON.stringify(signed)}\n`
     writeCopyText(folder, `${NOTES_DIR}/${actor.device}.json`, text)
     this.own = signed.note
     this.ownFile = this.ownText = hashText(text)
   }
 
-  /** The key of each of `pending` for each of `others` its sender made no wrap for, the latest invitations first: the box the note holds already, or one made now. */
-  private async keysFor(pending: readonly InboxInvitation[], others: readonly PublicKeyHex[]): Promise<InboxNoteKey[]> {
-    const had = new Map(this.own?.keys.map((key) => [`${key.of} ${key.to}`, key]))
-    const keys: InboxNoteKey[] = []
-    const latestFirst = [...pending].sort((a, b) => (`${a.invitation.sent_at} ${a.sig}` < `${b.invitation.sent_at} ${b.sig}` ? 1 : -1))
-    for (const invitation of latestFirst) {
-      if (keys.length >= MOST_NOTE_KEYS) break
-      const of = nameOf(invitation)
-      const wrapped = new Set(invitation.invitation.wraps.map((wrap) => wrap.to))
-      const without = others.filter((other) => !wrapped.has(other))
-      const fresh = without.filter((other) => !had.has(`${of} ${other}`))
-      const made = fresh.length === 0 ? [] : await this.host.actor.passKeys(invitation, fresh, this.boxes(invitation))
-      const boxes = new Map(made.map((wrap) => [wrap.to, { of, ...wrap }]))
-      // In the order of the computers, so a note that says the same reads the same.
-      keys.push(...without.flatMap((other) => had.get(`${of} ${other}`) ?? boxes.get(other) ?? []))
-    }
-    return keys.slice(0, MOST_NOTE_KEYS)
-  }
-
-  /** `device`'s file removed: a removed computer's, or this one's own once the person has no other. */
+  /** A removed computer's file deleted. */
   private drop(folder: string, device: PublicKeyHex): void {
     try {
       rmSync(join(folder, SETTINGS_DIR, NOTES_DIR, `${device}.json`), { force: true })
-      if (device !== this.host.actor.device) return
-      this.own = this.ownFile = this.ownText = null
     } catch (error) {
       // why: the file stays with nothing taken from it. A path names a person, so the code alone is noted.
       this.host.note('inbox-notes', (error as NodeJS.ErrnoException).code ?? 'failed')

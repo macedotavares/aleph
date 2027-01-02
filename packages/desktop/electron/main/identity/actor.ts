@@ -23,8 +23,6 @@ import {
   openInboxInvitation,
   openKeyWrap,
   openOwnerWrap,
-  openPassedInvitation,
-  passInvitationKey,
   publicKeyOf,
   sealChange,
   signInboxDelete,
@@ -43,7 +41,6 @@ import type {
   InboxInvitation,
   InboxNote,
   InboxReadRequest,
-  InvitationWrap,
   JoinAnswer,
   JoinRequest,
   KeyWrap,
@@ -108,17 +105,10 @@ export interface Actor {
   invite(input: InvitationInput): Promise<InboxInvitation>
   /**
    * What an invitation in this person's inbox says, opened with the wrap made for this device or, on a computer that
-   * holds it, the one made for the person's key. When neither opens it, each of `boxes` is tried with this device's key:
-   * they are the invitation's key as the person's other computers passed it, and a false one opens nothing. An
-   * invitation nothing here opens answers `no-wrap`, or the reason a wrap that was there gave. `invitation` passed its
-   * check already.
+   * holds it, the one made for the person's key. An invitation neither opens answers `no-wrap`, or the reason a wrap
+   * that was there gave. `invitation` passed its check already.
    */
-  openInvitation(invitation: InboxInvitation, boxes?: readonly string[]): Promise<OpenedInvitation>
-  /**
-   * The key of an invitation in this person's inbox wrapped for each of the computers in `to`, for a note that passes it
-   * to them: read through this device's wrap, the person's key or one of `boxes`, in that order. Empty when none opens it.
-   */
-  passKeys(invitation: InboxInvitation, to: readonly PublicKeyHex[], boxes?: readonly string[]): Promise<InvitationWrap[]>
+  openInvitation(invitation: InboxInvitation): Promise<OpenedInvitation>
   /** This device's note for its person's other computers, which the workspace's folder carries (docs/plans/network-1-people.md, section 10). */
   inboxNote(input: InboxNoteInput): Promise<InboxNote>
   /** This device's request to read its person's inbox at the instance at `domain` (docs/formats/instance-api.md, The two requests). */
@@ -156,50 +146,21 @@ export interface InvitationKeys {
 }
 
 /**
- * The first answer `attempt` gives that isn't null, through each key that may open `invitation`: this device's, when the
- * sender wrapped for it, then the person's, then each of `boxes` with this device's. A computer approved with the code
- * words holds its own key alone, and one approved after the invitation was made needs a box.
+ * The actor's call that needs an invitation's key, over the keys of one computer. The tests' actor takes it too, so the
+ * order of the keys has one home: this device's, when the sender wrapped for it, then the person's.
  */
-async function throughEach<T>(
-  keys: InvitationKeys,
-  invitation: InboxInvitation,
-  boxes: readonly string[],
-  attempt: (seed: Uint8Array, box?: string) => T | null,
-): Promise<T | null> {
-  const wrapped = invitation.invitation.wraps.some((wrap) => wrap.to === keys.device)
-  const own = (wrapped ? await keys.withDevice((seed) => attempt(seed)) : null) ?? (await keys.withPerson((seed) => attempt(seed)))
-  if (own !== null || boxes.length === 0) return own
-  return keys.withDevice((seed) => {
-    for (const box of boxes) {
-      const through = attempt(seed, box)
-      if (through !== null) return through
-    }
-    return null
-  })
-}
-
-/** The actor's two calls that need an invitation's key, over the keys of one computer. The tests' actor takes them too, so the order of the keys has one home. */
-export function invitationCalls(keys: InvitationKeys): Pick<Actor, 'openInvitation' | 'passKeys'> {
+export function invitationCalls(keys: InvitationKeys): Pick<Actor, 'openInvitation'> {
   return {
-    async openInvitation(invitation, boxes = []) {
+    async openInvitation(invitation) {
       const known = { removals: keys.removalsFor(invitation.signer) }
-      let refused: OpenedInvitation & { ok: false } = { ok: false, reason: 'no-wrap' }
-      const opened = await throughEach(keys, invitation, boxes, (seed, box) => {
-        const read = box === undefined ? openInboxInvitation(invitation, seed, known) : openPassedInvitation(invitation, box, seed, known)
-        if (read.ok) return read
-        // What a wrap of the sender's own answers is kept: no box that arrives later mends it. A box that fails says nothing of the invitation.
-        if (box === undefined && refused.reason === 'no-wrap') refused = read
-        return null
-      })
-      return opened ?? refused
-    },
-    async passKeys(invitation, to, boxes = []) {
-      if (to.length === 0) return []
-      const passed = await throughEach(keys, invitation, boxes, (seed, box) => {
-        const wraps = passInvitationKey(invitation, seed, to, box)
-        return wraps.length > 0 ? wraps : null
-      })
-      return passed ?? []
+      const attempt = (seed: Uint8Array): OpenedInvitation => openInboxInvitation(invitation, seed, known)
+      const wrapped = invitation.invitation.wraps.some((wrap) => wrap.to === keys.device)
+      const own = wrapped ? await keys.withDevice(attempt) : null
+      if (own?.ok === true) return own
+      const person = await keys.withPerson(attempt)
+      if (person?.ok === true) return person
+      // What a wrap that was there answers says more than `no-wrap` does.
+      return own ?? person ?? { ok: false, reason: 'no-wrap' }
     },
   }
 }

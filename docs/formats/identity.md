@@ -14,14 +14,22 @@ device key, and that statement is how others learn that the computer belongs to
 the person. A removal is a second kind of statement, and it is permanent for the
 device key it names. A removed computer that comes back makes a new key. A holder
 statement is the third kind: it says that the device it names holds the person
-key, because the identity was made on it or its recovery sheet was typed into it.
-A removal of the device ends what its holder statement says.
+key, because the identity was made on it, its approval handed it the key, or its
+recovery sheet was typed into it. A removal of the device ends what its holder
+statement says.
+
+Approving a computer hands it the person key (The key a new computer is handed,
+below), so every computer the person approves holds it. Any of them reads what is
+shared with the person, and approves and removes the others.
 
 Approvals, removals and holder statements are three sets that only grow. Any two
 copies of the data merge by taking the union of each set, with no ordering rule.
 The number of computers that hold the person key is the count of holder
 statements whose device has no removal, and every computer of the person counts
-the same once it has read the folder.
+the same once it has read the folder. A computer approved a moment ago has
+written no holder statement yet, although the key is already out for it. So a
+reader also counts a device with no removal when the folder holds an approval of
+it by this person that carries the key.
 
 ## Encodings
 
@@ -134,6 +142,46 @@ request, 64 hex characters. `sig` is made with the device's own key.
 device of an identity, which no request made. The `name` and `platform` are
 unsigned and for display only.
 
+### The key a new computer is handed
+
+An approval carries the person key to the computer it approves. That computer
+then publishes and shares as the person, and each computer keeps a device key of
+its own.
+
+`approvals/<device>.json` holds the record and one member more, `key`: the
+person's 32-byte seed sealed for `<device>`, in the box of a wrap
+([shared-node.md](shared-node.md), A wrap of a content key) whose HKDF info is the
+UTF-8 of `aleph-person-key-v1`. The box is 92 bytes, written in standard base64 as
+124 characters. The record under `<person>/devices/` never holds it, and neither
+does any other document.
+
+- **Who seals it, and when.** The approving computer seals it once the request's
+  signature and its proof hold, in the same use of the person key that signs the
+  statement. While the request stands in the folder and the 45 minutes run, any
+  computer of the person that holds the key writes a missing approval again.
+- **Why the device's key.** The seed is sealed for the new computer's device key
+  and never under the code words. The words are 44 bits, so a copy of the synced
+  folder could be searched offline, and the device's secret never leaves the new
+  computer.
+- **The check.** The new computer takes the record as above, opens `key` with its
+  device seed, and keeps what it opened only when those 32 bytes are a seed whose
+  public key is the `issuer` of the statement. The box needs no signature, because
+  a box anyone else made opens to nothing the computer keeps. A record with no
+  `key` of that form is no approval. When the record holds and the box doesn't
+  open, the new computer deletes the file, and a computer of the person writes a
+  good one.
+- **What the new computer writes.** It writes the key in its sealed file, then its
+  holder statement, then its state. A stop part-way therefore leaves no identity,
+  and the computer takes the approval again. A key store that can't write leaves
+  it waiting in the same way.
+- **When the file goes.** The new computer deletes it once it has taken the
+  approval. A computer of the person deletes it once it reads the device's holder
+  statement, once the device is removed, or once the 45 minutes have passed.
+
+The vector `documents.key` in `packages/shared/fixtures/identity-vectors.json`
+holds the box for the fixture's person and device, made with the one-time secret
+`one_time` and the nonce `nonce`.
+
 ## Checking a signature made by a device
 
 A signer attaches `{ device, statement }` to what it signed. To check, in this
@@ -182,22 +230,27 @@ the workspace:
   cancelled or expired, and while the request is alive it writes the request
   back over anything else at that path. No other computer deletes it.
 - `approvals/<device>.json` holds the record that approves `<device>`: a copy of
-  the one under the person's folder, at a path the new computer can work out
-  before it knows who the person is. The computers of the person write it for
-  45 minutes after the approval, while the request stands in the folder. The
-  computer it is addressed to deletes it once it has taken the approval or given
-  up, and a computer of the person deletes it once the 45 minutes have passed.
+  the one under the person's folder, with the person key sealed for `<device>` as
+  its `key` (above), at a path the new computer can work out before it knows who
+  the person is. The computers of the person write it for 45 minutes after the
+  approval, while the request stands in the folder. The computer it is addressed
+  to deletes it once it has taken the approval or given up. A computer of the
+  person deletes it once the device has written a holder statement or been
+  removed, or the 45 minutes have passed.
 - `<person>/devices/<device>.json` holds a record.
 - `<person>/removals/<device>.json` holds a removal statement.
 - `<person>/holders/<device>.json` holds a holder statement. A computer writes its
-  own when the identity is made on it, when it is recovered on it, when the
-  sheet is typed into an approved computer so that it holds the key too, and
-  when a removed computer that holds the key makes itself a new device key.
+  own when the identity is made on it, when it takes its approval, when the
+  identity is recovered on it, when the sheet is typed into an approved computer
+  that lacks the key, and when a removed computer that holds the key makes itself
+  a new device key.
 
 `<device>` and `<person>` are public keys in hex, and `<word>` is one of the
-list's 2,048 words. The folder holds public material alone: no seed, no secret
-word and no passphrase is ever written there. A request's word is worked out
-from a public key, so it tells a reader nothing the request doesn't.
+list's 2,048 words. The folder holds public material, and, for a short while, the
+person key sealed for one computer in that computer's approval. No seed in the
+clear, no secret word and no passphrase is ever written there. A request's word
+is worked out from a public key, so it tells a reader nothing the request
+doesn't.
 
 A file is written once, and a file that holds a valid document is never
 rewritten, so two computers never contend for one and a sync service has nothing
@@ -297,6 +350,11 @@ request's tries and none of the real one's, and the real request is back at the
 new computer's next tick. Someone who plants it again at every tick keeps the
 approval from happening, as someone who deletes the request at every tick does.
 
+Someone who can write to the folder and also sees the five words within the
+request's 30 minutes can plant a request of their own, have it approved, and be
+handed the person key. The words on a new computer's screen are therefore worth
+the identity.
+
 The new computer judges its approval's time by its own clock. A record's
 `issued_at` is chosen by whoever signed it, so it bounds nothing on its own. The
 new computer takes an approval until 45 minutes after it asked: the request's 30
@@ -314,9 +372,10 @@ A computer keeps its own state in its app data, never in the synced folder: the
 device key and, on a computer that holds it, the person key, each sealed by the
 operating system's key store or by a passphrase the person typed; the public
 statement that approves this computer; and the union of the records, removals and
-holder statements it has seen. A person key made or typed on one computer stays
-there. Another computer gets a statement from an approval and never the key,
-unless its person types the recovery sheet into it.
+holder statements it has seen. Every computer the person approves holds the
+person key, which its approval hands to it. A computer approved by a build from
+before approvals carried the key holds its device key alone, until its person
+types the recovery sheet into it.
 
 A computer counts as holding the person key when its app data holds the sealed key
 and the holder statements it knows include one for its own device. Before each use
@@ -361,11 +420,29 @@ the state, and never by the timer.
 
 The folder's documents are public material, and whoever can read the workspace
 folder reads them: the person's public key, each computer's name and system, when
-each was approved and removed, and which computers hold the person key. Until
+each was approved and removed, and which computers hold the person key. While an
+approval waits to be taken, its file also holds the person key sealed for one
+computer, which only that computer's own key opens. Until
 phase 4 a workspace folder is one person's. A folder shared with other people
 tells each of them all of this about every person who opens it with an identity.
 Which workspace carries a person's devices, and which of these facts it carries,
 is decided with sharing, in phase 4.
+
+## Limits
+
+- Remove refuses a computer's own key, and it can't take the person key back.
+  Someone who gets into that computer's account can choose "Use this computer
+  again" there and act as its person.
+- The approval's file holds the sealed key until the new computer takes it. The
+  person's computers delete it after 45 minutes, so it stays longer only while
+  none of them runs, and a sync service's history may keep the file longer still.
+- A new computer reads its person's instance from the folder's note
+  ([shared-node.md](shared-node.md), The note that names a person's instance),
+  within about 15 seconds of its approval.
+- A computer approved by a build from before approvals carried the key holds no
+  person key until its person types the recovery sheet there.
+- A node joined by a link reaches the joiner's other computers by themselves only
+  once stage 2b wraps its key for the joiner's own person key.
 
 ## Not yet
 
@@ -376,4 +453,5 @@ is decided with sharing, in phase 4.
   same check ([instance-api.md](instance-api.md)). Nothing in Aleph's apps
   publishes yet.
 - The phone holds no key. It reads and writes the documents above through the
-  folder and signs nothing until phase 4.
+  folder and signs nothing until phase 4, when an approval hands it the person
+  key as it hands it to a computer.

@@ -14,7 +14,14 @@
 // planted in the folder can hide it. It takes the record only when its
 // statement verifies and names its key, and its seal holds under the code key
 // of its words: the seal is what shows that the approver typed them, so a
-// record planted by anyone else is never taken.
+// record planted by anyone else is never taken. The approval carries the
+// person's key sealed for this computer's device key (#2262): the computer
+// opens it with its own device seed, keeps it only when it is the seed of the
+// person who signed its statement, and then writes, in this order, the key in
+// `person.sealed`, its holder statement, and its state, so a stop part-way
+// leaves no identity and the next tick takes the approval again. An approval
+// whose record holds but whose key doesn't open is deleted, and any computer
+// of the person writes a good one at its next tick.
 //
 // The time bound D16 counts on is kept by this computer's own clock. A
 // record's `issued_at` is chosen by whoever signed it, so it bounds nothing:
@@ -36,13 +43,28 @@ import {
   APPROVAL_WORD_COUNT,
   CLOCK_SKEW_MS,
   REQUEST_LIFE_MS,
+  type DeviceApproval,
   type DeviceRecord,
   type DeviceRequest,
   type IdentityResult,
   type OutgoingRequest,
   type PublicKeyHex,
 } from '@aleph/shared'
-import { codeKey, isPublicKey, makeRequest, newSeed, publicKeyOf, randomWords, requestWordOf, sealHolds, Secret, stampOf, timeOf } from '@aleph/identity'
+import {
+  codeKey,
+  isPublicKey,
+  makeHolder,
+  makeRequest,
+  newSeed,
+  openPersonKey,
+  publicKeyOf,
+  randomWords,
+  requestWordOf,
+  sealHolds,
+  Secret,
+  stampOf,
+  timeOf,
+} from '@aleph/identity'
 import { dropPending, isRefusal, isRemoved, localNow, readLocal, refuse, storeForNew, withSealed, type Context, type Pending } from './context.js'
 import { requestOf } from './documents.js'
 import type { FolderCarrier } from './folder-carrier.js'
@@ -282,34 +304,70 @@ function approves(record: DeviceRecord, pending: Pending): boolean {
   return pending.key.use((key) => sealHolds(record, key))
 }
 
-/** Takes an approval: this computer is the person's from here on, holding no person key. */
-function accept(ctx: Context, carrier: FolderCarrier, record: DeviceRecord, pending: Pending): void {
-  writeKnown(ctx.dir, { v: 1, devices: [record], removals: [], holders: [] })
-  // An approval comes from a computer whose sheet was confirmed (D15), so it counts as confirmed here too.
-  writeState(ctx.dir, { v: 1, person: record.statement.issuer, device: pending.device, statement: record.statement, sheetConfirmed: true, earlier: [] })
+/**
+ * The person's key `approval` carries, opened with this computer's device
+ * seed: the key, `bad` when the box doesn't open to the seed of the person who
+ * signed the statement, or `refused` when the key store didn't open the
+ * device seed.
+ */
+async function personKeyOf(ctx: Context, approval: DeviceApproval): Promise<Secret | 'bad' | 'refused'> {
+  const opened = await withSealed(ctx, 'device', (deviceSeed) => {
+    const seed = openPersonKey(approval.key, deviceSeed, approval.statement.issuer)
+    return seed === null ? null : new Secret(seed)
+  })
+  if (!opened.ok) return 'refused'
+  return opened.value ?? 'bad'
+}
+
+/**
+ * Takes an approval: this computer is the person's from here on, and holds
+ * their key. Answers whether it took it. The key is written first, then the
+ * holder statement with `known.json`, then `state.json`, so a key store that
+ * refuses the write leaves no identity, and the next tick tries again. A key
+ * that doesn't open is deleted from the folder, for the person's computers to
+ * write a good one.
+ */
+async function accept(ctx: Context, carrier: FolderCarrier, approval: DeviceApproval, pending: Pending): Promise<boolean> {
+  const seed = await personKeyOf(ctx, approval)
+  if (seed === 'refused') return false
+  if (seed === 'bad') {
+    carrier.deleteApproval(pending.device)
+    return false
+  }
+  try {
+    const written = await seed.use((bytes) => writeSealed(ctx.dir, 'person', ctx.store, bytes))
+    if (!written.ok) return false
+    const holder = seed.use((bytes) => makeHolder(bytes, pending.device, ctx.clock()))
+    const { statement, name, platform, seal } = approval
+    const record: DeviceRecord = { v: 1, statement, name, platform, seal }
+    writeKnown(ctx.dir, { v: 1, devices: [record], removals: [], holders: [holder] })
+    // An approval comes from a computer whose sheet was confirmed (D15), so it counts as confirmed here too.
+    writeState(ctx.dir, { v: 1, person: statement.issuer, device: pending.device, statement, sheetConfirmed: true, earlier: [] })
+    carrier.writeHolder(holder)
+  } finally {
+    seed.wipe()
+  }
   clearFolder(carrier, pending.device)
   removeSealed(ctx.dir, 'request')
   dropPending(ctx.memory)
+  return true
 }
 
 /**
  * The tick's half on a computer that waits. Past the cut-off it ends the
  * request (`pendingOf`). Before it, it takes the approval at its own key's
- * path when one is there, and otherwise writes its request again while it is
- * alive, or deletes it from the folder once it ran out: a request that ran
- * out still takes an approval made while it was alive, which a slow sync can
- * bring late.
+ * path when one is there and the key it carries opens, and otherwise writes
+ * its request again while it is alive, or deletes it from the folder once it
+ * ran out: a request that ran out still takes an approval made while it was
+ * alive, which a slow sync can bring late.
  */
 export async function awaitApproval(ctx: Context): Promise<void> {
   const pending = await pendingOf(ctx)
   if (pending === null) return
   const carrier = ctx.carrier()
   if (carrier === null) return
-  const record = carrier.approval(pending.device)
-  if (record !== null && approves(record, pending)) {
-    accept(ctx, carrier, record, pending)
-    return
-  }
+  const approval = carrier.approval(pending.device)
+  if (approval !== null && approves(approval, pending) && (await accept(ctx, carrier, approval, pending))) return
   if (ctx.clock() <= pending.at + REQUEST_LIFE_MS) carrier.writeRequest(pending.request)
   else carrier.deleteRequest(pending.device)
 }

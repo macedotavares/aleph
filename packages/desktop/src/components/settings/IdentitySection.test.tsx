@@ -82,7 +82,7 @@ describe('Settings › Identity', () => {
     })
     expect(screen.getByText('happy acid bike cave dune')).toBeTruthy()
     expect(
-      screen.getByText('Waiting for approval. On a computer that holds your key, open Settings › Identity, choose Approve a computer, and type these words.'),
+      screen.getByText('Waiting for approval. On another of your computers, open Settings › Identity, choose Approve a computer, and type these words.'),
     ).toBeTruthy()
     expect(screen.getByText(/^The request lasts 30 minutes, until \d\d:\d\d\.$/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel request' }))
@@ -105,14 +105,16 @@ describe('Settings › Identity', () => {
     const devices = screen.getByRole('region', { name: 'Your devices' })
     const text = devices.textContent
     expect(text.indexOf('Ana’s desktop')).toBeLessThan(text.indexOf('Bea’s laptop'))
-    expect(text).toContain('This computer · Holds your key · Mac')
+    expect(text).toContain('This computer · Mac')
     expect(text).toContain('Bea’s laptop')
-    expect(text).not.toContain('Holds your key · Linux')
+    expect(text).not.toContain('Holds your key')
     expect(text).toContain('Key bea10000')
     // Two rows, and no row for a request: none is listed.
     expect(devices.querySelectorAll('.settings-item')).toHaveLength(2)
     fireEvent.click(within(devices).getByRole('button', { name: 'Approve a computer…' }))
-    expect(screen.getByRole('alertdialog').textContent).toContain('Type the five words the other computer shows.')
+    expect(screen.getByRole('alertdialog').textContent).toContain(
+      'Type the five words the other computer shows. Once approved, it holds your key: it can publish and share as you, and approve or remove your other computers.',
+    )
     expect(called(bridge)).toEqual([])
     // This computer's row has no Remove; another's has.
     expect(within(devices).queryByRole('button', { name: 'Remove Ana’s desktop' })).toBeNull()
@@ -124,7 +126,11 @@ describe('Settings › Identity', () => {
 
   it('with the sheet unchecked, its row carries the warning icon, the note and Check the sheet', async () => {
     const bridge = await page({ ...READY_VIEW, sheetConfirmed: false, canShare: false })
-    const row = screen.getByText(/Before you share anything, check that you can read your recovery sheet\./).closest('.settings-item')
+    const row = screen
+      .getByText(
+        'Before you share anything, check that you can read your recovery sheet. It is the one way back to your identity if you lose every one of your computers, and Aleph can’t recover it for you.',
+      )
+      .closest('.settings-item')
     expect(row?.classList.contains('is-warning')).toBe(true)
     expect(row?.querySelector('.settings-item-warning-icon')).not.toBeNull()
     answerNext(bridge, 'identitySheet', { ok: true, words: Array.from({ length: 24 }, () => 'zoo') })
@@ -160,13 +166,13 @@ describe('Settings › Identity', () => {
     expect(called(bridge)).toEqual(['identityRemove'])
   })
 
-  it('says in a row whether its computer holds the key, and Remove says what it can’t do to one that does', async () => {
+  it('says in no row that a computer holds the key, and Remove says what it can’t do to one that does', async () => {
     const bridge = await page({ ...READY_VIEW, devices: [THIS_DESKTOP, { ...BEA_LAPTOP, holdsKey: true }] })
     const devices = screen.getByRole('region', { name: 'Your devices' })
-    expect(devices.textContent).toContain('Holds your key · Linux')
+    expect(devices.textContent).not.toContain('Holds your key')
     fireEvent.click(within(devices).getByRole('button', { name: 'Remove Bea’s laptop' }))
     expect(screen.getByRole('alertdialog').textContent).toContain(
-      'Bea’s laptop holds your key. Once removed, what it signs with its own key is refused, but Aleph can’t take your key back from it. If you still have that computer, open Aleph on it and choose Forget my key here. If someone else has it and can get into it, they can still act as you.',
+      'Bea’s laptop holds your key, as each of your computers does. Once removed, what it signs with its own key is refused, but Aleph can’t take your key back from it. If you still have that computer, open Aleph on it and choose Forget my key here. If someone else has it and can get into it, they can still act as you.',
     )
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
     await settle()
@@ -181,11 +187,11 @@ describe('Settings › Identity', () => {
     )
   })
 
-  it('an earlier key that holds the key carries both in its line, and its Remove says both', async () => {
+  it('an earlier key that holds the key reads as any earlier key in its line, and its Remove says the key can’t be taken back', async () => {
     const earlier = { ...BEA_LAPTOP, name: 'Ana’s desktop', platform: 'mac' as const, earlier: true, holdsKey: true }
     await page({ ...READY_VIEW, devices: [THIS_DESKTOP, earlier] })
     const devices = screen.getByRole('region', { name: 'Your devices' })
-    expect(devices.textContent).toContain('This computer’s key before its recovery, or the computer its data was copied from · Holds your key · Mac')
+    expect(devices.textContent).toContain('This computer’s key before its recovery, or the computer its data was copied from · Mac')
     fireEvent.click(within(devices).getByRole('button', { name: 'Remove Ana’s desktop' }))
     expect(screen.getByRole('alertdialog').textContent).toContain(
       'This is the key this computer used before its recovery, or the key of the computer its data was copied from. A computer still using it will stop publishing and sharing as you, and what it signs is refused. If that computer holds your key, Aleph can’t take the key back from it. To bring that computer back later, approve it again.',
@@ -278,7 +284,11 @@ describe('Settings › Identity', () => {
 
   it('removed without the key, says so once and offers to ask again', async () => {
     const bridge = await page({ ...READY_VIEW, status: 'removed', canShare: false, holdsKey: false })
-    expect(screen.getByText(/^This computer was removed from your devices\./)).toBeTruthy()
+    expect(
+      screen.getByText(
+        'This computer was removed from your devices. It can no longer publish or share as you. To bring it back, ask again and approve it from another of your computers.',
+      ),
+    ).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Your devices' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Ask again' }))
@@ -290,7 +300,7 @@ describe('Settings › Identity', () => {
     const bridge = await page({ ...READY_VIEW, status: 'removed', canShare: false })
     expect(
       screen.getByText(
-        'Another computer that holds your key removed this one, so what this computer signs no longer counts. Your key is still here. If you removed it yourself, you can forget your key here. If you didn’t, someone else has your key, and Aleph can’t take it back from them.',
+        'Another of your computers removed this one, so what this computer signs no longer counts. Your key is still here. If you removed it yourself, you can forget your key here. If you didn’t, someone else has your key, and Aleph can’t take it back from them.',
       ),
     ).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Ask again' })).toBeNull()
@@ -309,7 +319,7 @@ describe('Settings › Identity', () => {
     const dialog = screen.getByRole('alertdialog')
     expect(dialog.textContent).toContain('Forget your key on this computer?')
     expect(dialog.textContent).toContain(
-      'Aleph deletes its copy of your key from this computer. Your recovery sheet and the other computers that hold your key keep theirs. To use this computer again afterwards, ask for approval from one of them, or type your recovery sheet.',
+      'Aleph deletes its copy of your key from this computer. Your recovery sheet and your other computers keep theirs. To use this computer again afterwards, ask for approval from one of them, or type your recovery sheet.',
     )
     expect(called(bridge)).toEqual([])
     fireEvent.click(within(dialog).getByRole('button', { name: 'Forget key' }))
