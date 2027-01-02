@@ -777,17 +777,18 @@ A read then answers every invitation in the inbox, each as the bytes that were
 verified, in the order they arrived. It answers the whole inbox at once, which
 `invitations_per_inbox` keeps small.
 
-**A read notes the computer that signed it.** A phone, or a second computer
-approved with the code words, may sign nothing else on the instance, and
+**A read notes the computer that signed it.** A phone, or a second computer of
+the person's, may sign nothing else on the instance, and
 `readDevices` would never list it, so no sender would wrap an invitation for it.
 So the instance keeps the device statement of a request to read that it
 answered, as it keeps the statement of a block's signer, and the statement
 counts toward the person's `bytes_per_author`. A read is never refused for
 quota: when the statement would take the person past their bytes it is left
 out, and the read is answered all the same. A request the instance refused
-notes nothing. A computer listed this way opens the invitations made after its
-first read. For one made before, it has no wrap, and another of the
-person's computers passes it the key (What Aleph does with an inbox). A delete removes the invitation it names
+notes nothing. A computer listed this way has a wrap of its own in the
+invitations made after its first read. A computer the person approved opens every
+invitation with the person's key, with or without a wrap of its own, so the
+wraps for single computers matter only to a computer without that key. A delete removes the invitation it names
 and answers `deleted`, or `unchanged` when the inbox holds none from that sender
 for that room, or holds one signed at another time.
 
@@ -1073,12 +1074,13 @@ before that. An instance that doesn't take the invitation is asked again after
 and wake. Only the computer that named the person leaves the invitation and
 takes it back.
 
-A computer approved after an invitation was made has no wrap of its key, and it
-knows no instance to read. The person's other computers pass it both in a signed
-note in the workspace's folder ([shared-node.md](shared-node.md), A key passed
-between a person's computers), and it shows the request from then on. One of them
-has to be on once, after the invitation arrived and after the approval. While
-something waits, each computer looks at the folder every 15 seconds.
+A computer approved after an invitation was made holds the person's key, so it
+opens that invitation with it. It knows no instance to read until it finds one in
+a signed note in the workspace's folder ([shared-node.md](shared-node.md), The
+note that names a person's instance). Each of the person's computers that goes by
+a handle writes such a note before any approval, so none of them has to be on.
+While the new computer knows no instance, it looks at the folder every 15
+seconds.
 
 **A node the person accepted on another computer.** That computer's log brings
 the node's room, so an invitation to it asks them nothing here: their Aleph
