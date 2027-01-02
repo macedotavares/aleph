@@ -13,7 +13,23 @@ import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { PEOPLE_BUTTON } from '../src/lib/network-words.js'
 import { centreBelow, colourDistance, inkIn, pixelsIn, textInk } from './ink.js'
 import { lineEndKey } from './line-keys.js'
-import { BEA_TREE, FERRY, GARDEN, MAIN, TRIP, notebookRoot, placeTrip, setTheme, tripRow, withPair, type Pair } from './shared-node-support.js'
+import {
+  BEA_TREE,
+  FERRY,
+  GARDEN,
+  MAIN,
+  TRIP,
+  closeShare,
+  joinTrip,
+  notebookRoot,
+  placeTrip,
+  setTheme,
+  shareTrip,
+  showTrip,
+  tripRow,
+  withPair,
+  type Pair,
+} from './shared-node-support.js'
 import { workspaceText } from './workspace.js'
 
 const HERBS = '7b000000-0000-4000-8000-000000000010'
@@ -61,9 +77,6 @@ async function leave(page: Page): Promise<void> {
   await expect(page.locator(`${MAIN} .block-editor-input:focus`)).toHaveCount(0)
 }
 
-/** How far from its centre, across and down alike, the badge is read: inside the disc, past the diamond's edge. */
-const SLANT = 5.35
-
 /** How far below the title's capital the badge's letter stands, in pixels, by their ink's centres. */
 async function letterDrop(page: Page, row: Locator): Promise<number> {
   const box = present(await row.locator('.shared-disc').boundingBox())
@@ -73,22 +86,30 @@ async function letterDrop(page: Page, row: Locator): Promise<number> {
   return centreBelow(present(letter), await textInk(page, row.locator('.clone-pill'), 'T'))
 }
 
-/** Whether the page's own colour comes right up to the badge: no ring, no glow. */
-async function standsBare(page: Page, row: Locator): Promise<boolean> {
-  const box = present(await row.locator('.shared-disc').boundingBox())
-  const y = box.y + box.height / 2
-  const { at } = await pixelsIn(page, { x: box.x - 8, y: box.y - 4, width: box.width + 12, height: box.height + 8 })
-  // On the slant, a ring of 2 px round the disc or the diamond would be drawn here.
-  const ground = at(box.x - 7, box.y - 3)
-  return colourDistance(at(box.x + box.width / 2 - 6.2, y - 6.2), ground) === 0
+/** What is drawn at `x`, `y` from the centre of the badge on the row's bullet, against the page beside it: 0 where the page shows. */
+async function drawnAt(page: Page, row: Locator, x: number, y: number): Promise<number> {
+  const box = present(await row.locator('.shared-disc').first().boundingBox())
+  const { at } = await pixelsIn(page, { x: box.x - 12, y: box.y - 5, width: box.width + 16, height: box.height + 10 })
+  return colourDistance(at(box.x + box.width / 2 + x, box.y + box.height / 2 + y), at(box.x - 11, box.y - 4))
 }
 
-/** Whether anything fills the slant of the badge on the row's bullet, as a disc does. A diamond leaves the page there, folded or open. */
-async function fillsItsSlant(page: Page, row: Locator): Promise<boolean> {
-  const box = present(await row.locator('.shared-disc').boundingBox())
-  const { at } = await pixelsIn(page, { x: box.x - 8, y: box.y - 4, width: box.width + 12, height: box.height + 8 })
-  const slant = at(box.x + box.width / 2 + SLANT, box.y + box.height / 2 + SLANT)
-  return colourDistance(slant, at(box.x - 7, box.y - 3)) > 0
+/** On the slant, inside a round badge and past a diamond's edge. */
+const SLANT = 5.35
+/** On the slant, past either badge and inside a folded row's disc. */
+const RIM = 6.4
+/** The least a folded row's disc stands apart from the page, in OKLab: what its own rows' disc does, and a little less. */
+const SEEN = 0.03
+
+/** Puts the caret in the row `id` and folds it, or opens it, by the keyboard, then leaves it. */
+async function fold(page: Page, id: string, how: 'fold' | 'open'): Promise<void> {
+  const row = rows(page, id).first()
+  const pill = row.locator('.clone-pill')
+  await ((await pill.count()) > 0 ? pill.dblclick() : row.locator('.block-editor-input').click())
+  await page.keyboard.press(how === 'fold' ? 'ControlOrMeta+ArrowUp' : 'ControlOrMeta+ArrowDown')
+  await leave(page)
+  await page.mouse.move(0, 0)
+  await expect(row.locator('.outline-item-bullet[data-collapsed]')).toHaveCount(how === 'fold' ? 1 : 0)
+  await expect.poll(() => row.locator('.outline-item-bullet').evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
 }
 
 test('a shared node in two places is a clone: its badge is a diamond, each place takes a click and a double click, and its page lists the other place and the link', async () => {
@@ -105,8 +126,17 @@ test('a shared node in two places is a clone: its badge is a diamond, each place
       await b.keyboard.press('ControlOrMeta+ArrowDown')
       await expect(rows(b, TRIP)).toHaveCount(1)
       await leave(b)
-      await expect.poll(() => fillsItsSlant(b, rows(b, TRIP).first())).toBe(true)
-      expect(await standsBare(b, rows(b, TRIP).first()), 'nothing glows round a lone place either').toBe(true)
+      const one = rows(b, TRIP).first()
+      for (const theme of ['light', 'dark']) {
+        await setTheme(b, theme)
+        await fold(b, TRIP, 'open')
+        expect(await drawnAt(b, one, SLANT, SLANT), `in one place the badge is round, ${theme}`).toBeGreaterThan(SEEN)
+        expect(await drawnAt(b, one, RIM, RIM), `nothing stands round it while it is open, ${theme}`).toBe(0)
+        await fold(b, TRIP, 'fold')
+        expect(await drawnAt(b, one, RIM, RIM), `its fold disc stands round it, ${theme}`).toBeGreaterThan(SEEN)
+        if (SHOTS !== undefined) await b.screenshot({ path: `${SHOTS}/one-folded-${theme}.png` })
+      }
+      await setTheme(b, 'light')
 
       await newRowAfter(b, SHEDS)
       await mention(b, 'Trip', 'Trip plan')
@@ -119,12 +149,14 @@ test('a shared node in two places is a clone: its badge is a diamond, each place
 
       for (const theme of ['light', 'dark']) {
         await setTheme(b, theme)
-        for (const row of await rows(b, TRIP).all()) {
+        await fold(b, TRIP, 'open')
+        const [open, folded] = [rows(b, TRIP).first(), rows(b, TRIP).nth(1)]
+        for (const row of [open, folded]) {
           await expect(row.locator('.shared-disc')).toHaveText('A')
-          expect(await fillsItsSlant(b, row), `the badge is a diamond, ${theme}`).toBe(false)
-          expect(await standsBare(b, row), `nothing glows round it, ${theme}`).toBe(true)
           expect(Math.abs(await letterDrop(b, row)), `the letter stands on the title's line, ${theme}`).toBeLessThanOrEqual(0.75)
         }
+        expect(await drawnAt(b, open, SLANT, SLANT), `in two places the badge is a diamond, ${theme}`).toBe(0)
+        expect(await drawnAt(b, folded, RIM, RIM), `a folded clone's disc stands round its diamond, ${theme}`).toBeGreaterThan(SEEN)
         if (SHOTS !== undefined) await b.screenshot({ path: `${SHOTS}/badge-${theme}.png` })
       }
       await setTheme(b, 'light')
@@ -153,6 +185,32 @@ test('a shared node in two places is a clone: its badge is a diamond, each place
     },
     { beaTree: TREE },
   )
+})
+
+test('with two other members, their badges part with nothing drawn between, and the fold disc stands round the one on the bullet', async () => {
+  test.setTimeout(300_000)
+  await withPair(async (pair) => {
+    const { a } = pair
+    const link = await shareTrip(a, null)
+    await closeShare(a)
+    const cai = await pair.third(BEA_TREE)
+    await joinTrip(cai.page, link, 'Cai Rocha')
+    await showTrip(a)
+    const row = rows(a, TRIP).first()
+    await expect(row.locator('.shared-disc')).toHaveText(['B', 'C'])
+    /** Left of the front badge's edge and inside the cut that parts it from the one behind. */
+    const between = (): Promise<number> => drawnAt(a, row, -9, 0)
+    for (const theme of ['light', 'dark']) {
+      await setTheme(a, theme)
+      await fold(a, TRIP, 'open')
+      expect(await between(), `the page shows between the two, ${theme}`).toBe(0)
+      expect(await drawnAt(a, row, RIM, -RIM), `nothing stands round them while it is open, ${theme}`).toBe(0)
+      await fold(a, TRIP, 'fold')
+      expect(await between(), `the fold disc shows between the two, ${theme}`).toBeGreaterThan(SEEN)
+      expect(await drawnAt(a, row, RIM, -RIM), `and round the first, ${theme}`).toBeGreaterThan(SEEN)
+      if (SHOTS !== undefined) await a.screenshot({ path: `${SHOTS}/three-${theme}.png` })
+    }
+  })
 })
 
 test('a tag on a row of a shared node stands after its last word, as on a row of her own', async () => {
