@@ -214,7 +214,7 @@ async function firstTimeSitsWithWords(page: Page, offer: Locator): Promise<void>
     await page.mouse.move(0, 0)
     await page.waitForTimeout(300)
     const words = present(await inkIn(page, present(await offer.locator('.person-words').boundingBox())))
-    const meta = present(await inkIn(page, present(await offer.locator('.picker-item-meta').boundingBox())))
+    const meta = present(await inkIn(page, present(await offer.locator('.share-standing').boundingBox())))
     const off = centre(meta) - centre(words)
     console.log(`[ink] ${theme}: “First time…” ${off.toFixed(2)} px off the person’s words`)
     expect(Math.abs(off), `“First time…” level with the words, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
