@@ -6,9 +6,9 @@
 // as the relay's tests use them: each seed is the SHA-256 of a text the file
 // gives, so no seed is written here. Every name and every row is invented.
 
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import {
   joinAnswerCard,
   makeJoinRequest,
@@ -294,6 +294,21 @@ export function copiedWorkspace(first: Member, roots: string[]): TestWorkspace {
   // What an open does: a row for each shared node the files hold, in the state `found`.
   settleSharedNodes(db, folder)
   return { root, folder, indexDir, db, ctx: { db, requestOrgSync: () => undefined, indexDir, folder, workspace: 'test' } }
+}
+
+/**
+ * The folder's sync, from one computer of a person's to another: who is blocked, the files of what was held back, and
+ * the notes the computers leave each other, as `from` has them. `to` alone writes its own note, so a sync never brings
+ * it an older copy of that one.
+ */
+export function carryFolder(from: Member, to: Member): void {
+  mkdirSync(join(to.folder, '.aleph'), { recursive: true })
+  const own = `${to.actor.device}.json`
+  for (const name of ['people.json', 'inbox-held', 'inbox-notes']) {
+    const [there, here] = [join(from.folder, '.aleph', name), join(to.folder, '.aleph', name)]
+    if (name !== 'inbox-notes') rmSync(here, { recursive: true, force: true })
+    if (existsSync(there)) cpSync(there, here, { recursive: true, filter: (source) => basename(source) !== own })
+  }
 }
 
 /** What the service is given of people: app data under `root`, and the test's instance when one was given, on which this person holds a handle unless told otherwise. */

@@ -21,7 +21,7 @@ export const MOST_NOTE_YES = 200
 
 /** One invitation's key, passed to one computer. */
 export interface InboxNoteKey {
-  /** Which invitation: the SHA-256 of its `sig`, as 64 lowercase hex characters. */
+  /** Which invitation: the SHA-256 of its `sig`, as 64 lowercase hex characters. What is hashed is the text of `sig` as the invitation holds it, its 128 hex characters in UTF-8, and not the 64 bytes they stand for. */
   of: string
   /** The computer whose seed opens `box`. */
   to: PublicKeyHex

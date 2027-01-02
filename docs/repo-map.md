@@ -15,7 +15,7 @@ Showing 50 of 1344, most imported first.
 - `now` (function) packages/shared/src/clock.ts, 143 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 116 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 110 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 103 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 104 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 92 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 60 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 51 files
@@ -30,10 +30,10 @@ Showing 50 of 1344, most imported first.
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 32 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 31 files
+- `SignerProof` (interface) packages/shared/src/types/identity.ts, 31 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 31 files
 - `nowDate` (function) packages/shared/src/clock.ts, 31 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 30 files
-- `SignerProof` (interface) packages/shared/src/types/identity.ts, 30 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 29 files
 - `SignedProfile` (interface) packages/shared/src/types/published.ts, 29 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 28 files
@@ -117,7 +117,7 @@ Showing 40 of 148, most imported first.
 
 ## packages/identity
 
-Showing 25 of 159, most imported first.
+Showing 25 of 160, most imported first.
 
 - `canonicalJson` (function) packages/identity/src/canonical-json.ts, 17 files
 - `publicKeyOf` (function) packages/identity/src/keys.ts, 13 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2737, most imported first.
+Showing 60 of 2738, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 209 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 200 files
@@ -222,16 +222,16 @@ Showing 60 of 2737, most imported first.
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 19 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 18 files
+- `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 17 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 17 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 17 files
 - `sharedNodeOf` (function) packages/desktop/electron/main/db/shared-rows.ts, 17 files
-- `Actor` (interface) packages/desktop/electron/main/identity/actor.ts, 16 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 16 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
+- `auditScope` (function) packages/desktop/electron/main/audit.ts, 15 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
 - `Wait` (type) packages/desktop/electron/main/sharing/relay-client.ts, 14 files
-- `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 14 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 14 files
 - `LiveNode` (class) packages/desktop/electron/main/sharing/node.ts, 13 files
@@ -245,6 +245,7 @@ Showing 60 of 2737, most imported first.
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 12 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 11 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 11 files
+- `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 11 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 11 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 11 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 11 files
@@ -253,7 +254,6 @@ Showing 60 of 2737, most imported first.
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 11 files
 - `BlockRecord` (interface) packages/desktop/electron/main/document/reader.ts, 10 files
 - `DocumentReader` (class) packages/desktop/electron/main/document/reader.ts, 10 files
-- `SETTINGS_DIR` (const) packages/desktop/electron/main/workspace-settings.ts, 10 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 10 files
 - `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 10 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files

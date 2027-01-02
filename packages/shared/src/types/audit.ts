@@ -14,9 +14,10 @@ export type AuditScope = string
  * budgets leave their statements out of a gesture's counts, since those follow
  * the clock. The identity's tick looks at the workspace's folder every 5
  * seconds once identity is on (step 18 of N4 found every probe waiting for a
- * quiet it never had).
+ * quiet it never had). The look at what a person's other computers say of their
+ * inbox (`sharing/inbox-notes.ts`) comes every 15 seconds while a request waits.
  */
-export const AUDIT_TICKS: ReadonlySet<AuditScope> = new Set(['watch-poll', 'captures-poll', 'activity-sample', 'identity-tick'])
+export const AUDIT_TICKS: ReadonlySet<AuditScope> = new Set(['watch-poll', 'captures-poll', 'activity-sample', 'identity-tick', 'inbox-notes'])
 
 /** One kind of call or statement, summed. */
 export interface AuditTally {

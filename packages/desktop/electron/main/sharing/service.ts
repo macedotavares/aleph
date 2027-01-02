@@ -253,6 +253,7 @@ export class SharingService {
     if (actor.devices.length === attached.devices.length && actor.devices.every((device, i) => device === attached.devices[i])) return
     attached.devices = actor.devices
     for (const node of attached.nodes.values()) if (node.keys.node !== null) pump(node)
+    attached.inbox.reader.passOn()
   }
 
   /**
@@ -357,6 +358,7 @@ export class SharingService {
       people,
       dir,
       folder: this.deps.folder,
+      devices: () => attached().devices,
       home,
       held,
       fetch,
