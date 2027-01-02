@@ -844,9 +844,9 @@ export function useRowContent(
   // (your answers of 2026-10-29 and 2026-11-13): the text cell lays out its
   // text and the chips in one run of lines, so the browser places them, at
   // every key, in the frame the text changes. A typed cell and a code block
-  // keep theirs at the row's right edge, as a code block's text isn't a
-  // line of words.
-  const inlineTags = shownTags.length > 0 && decoration.contentCell === null && !isCodeKind
+  // keep theirs at the right edge. A node one can only view says so there too (#2199).
+  const viewed = decoration.shared?.root === true && decoration.shared.viewed === true
+  const inlineTags = (shownTags.length > 0 || viewed) && decoration.contentCell === null && !isCodeKind
   // A pill row's widget stands in the text cell where the editor would, its
   // tags after it.
   const pillInCell = isPill && !isEditingPill
@@ -883,7 +883,7 @@ export function useRowContent(
     .join(' ')
   // Its tags after its text's last word; on hover, a tag whose formula doesn't build it names the tag that does (backlog #31).
   const inlineTagChips = inlineTags ? (
-    <RowTagChips tags={shownTags} built={liveBuilt} pillCaret={pillInCell || isVirtualPill} onOpen={navigateToTag} onRemove={removeShownTag} />
+    <RowTagChips tags={shownTags} viewed={viewed} built={liveBuilt} pillCaret={pillInCell || isVirtualPill} onOpen={navigateToTag} onRemove={removeShownTag} />
   ) : null
   // A press on the cell outside the text and its chips (the blank after the
   // tags, or beside a line the tags pushed down) puts the caret in the text,

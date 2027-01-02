@@ -8,7 +8,7 @@
 import { useHistoryInView } from '../contexts/HistoryContext.js'
 import { useSharedWithYou } from '../hooks/useNetwork.js'
 import { useNotPlaced } from '../hooks/useNotPlaced.js'
-import { PEOPLE_BUTTON, withMeLine } from '../lib/network-words.js'
+import { PEOPLE_BUTTON, titleLine } from '../lib/network-words.js'
 import { openShare } from '../lib/sharing-dialogs.js'
 import '../styles/network.css'
 import { Button } from './buttons/Button.js'
@@ -20,7 +20,7 @@ export function SharedPageLine({ blockId }: { blockId: string }) {
   if (inPast || node === null) return null
   return (
     <div className="shared-page-line">
-      <span className="network-about">{withMeLine(node, notPlaced)}</span>
+      <span className="network-about">{titleLine(node, notPlaced)}</span>
       <Button
         variant="text"
         onClick={() => {

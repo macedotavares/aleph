@@ -48,9 +48,18 @@ function ownerName(node: SharedNodeDetails): string {
 /** Said of a node someone shares with this person that their outline holds nowhere. */
 export const NOT_IN_OUTLINE = 'Not in your outline'
 
-/** Over a row in With me and under the node's title: who shares it, what this person may do in it, and whether their outline holds it nowhere. */
-export const withMeLine = (node: SharedNodeDetails, notPlaced = false): string =>
+/**
+ * Over a row in With me: who shares the node, and whether this person's outline holds it nowhere. What they may do in it is the
+ * row's to say, by its Can view chip, so the list doesn't say it twice (#2199).
+ */
+export const withMeLine = (node: SharedNodeDetails, notPlaced = false): string => `${ownerName(node)}${notPlaced ? ` · ${NOT_IN_OUTLINE}` : ''}`
+
+/** Under the node's title, which carries no chip: the same, with what this person may do in it. */
+export const titleLine = (node: SharedNodeDetails, notPlaced = false): string =>
   `${ownerName(node)} · ${ROLE_WORDS[node.role]}${notPlaced ? ` · ${NOT_IN_OUTLINE}` : ''}`
+
+/** On hover over the Can view chip of a node's row. */
+export const CAN_VIEW_TIP = 'You can read this node. Its owner can let you edit it.'
 
 /** The toast when the owner took away the right to edit while this person's caret was in the node. */
 export const viewOnlyNow = (node: SharedNodeDetails): string => `${ownerName(node)} changed what you can do here. You can view this node now, not edit it.`

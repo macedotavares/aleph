@@ -20,6 +20,7 @@ import { BlockTitleText } from './BlockTitleText.js'
 import { PillWidget } from './PillWidget.js'
 import { WebLinkOverlays, webLinkOverlaysOpen } from './WebLinkPillSlots.js'
 import { untitledLabel } from '../lib/render-links.js'
+import { CanViewChip } from './outline-item/RowTagChips.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
 import { TagChip } from './TagChip.js'
@@ -775,6 +776,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             {decoration.referenceCount && badgeCount > 1 && item.placement && (
               <BlockReferenceBadge placementId={item.placement.id} blockId={item.block.id} referenceCount={badgeCount} />
             )}
+            {isCodeKind && decoration.shared?.root && decoration.shared.viewed && <CanViewChip />}
             {(shownTags.length === 0 || inlineTags) && detailsSlot}
             {publishedMark}
             {nameTakenChip}
