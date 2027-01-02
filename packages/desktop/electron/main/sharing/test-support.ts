@@ -18,11 +18,11 @@ import {
   makeRelayHello,
   makeInboxInvitation,
   makeWrap,
-  openInboxInvitation,
   openKeyWrap,
   openOwnerWrap,
   sealChange,
   signInboxDelete,
+  signInboxNote,
   signInboxRead,
   signProfile,
 } from '@aleph/identity'
@@ -36,13 +36,14 @@ import {
   SHARED_TEXT,
   SHARED_TEXT_STYLES,
   hostTimeZone,
+  type DeviceRemoval,
   type SignedProfile,
 } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import type { Device, Key } from '../../../../relay/src/test-support/parties.js'
 import { openDatabase } from '../db/index.js'
 import { loro, type Loro } from '../document/loro.js'
-import type { Actor } from '../identity/actor.js'
+import { invitationCalls, type Actor } from '../identity/actor.js'
 import { systemStore } from '../identity/key-store.js'
 import { FakeSafeStorage } from '../identity/test-support.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -98,12 +99,15 @@ export function testActor(
     devices?: () => readonly string[]
     /** Whether this computer holds the person's key, as one does where it was made or typed from the sheet: it does unless told otherwise. */
     holdsPersonKey?: boolean
+    /** The removals this computer knows when asked: none unless given. */
+    removals?: () => DeviceRemoval[]
   } = {},
 ): Actor {
   const store = systemStore(new FakeSafeStorage(), { api: 'async', platform: 'darwin' })
   const sign = (as: string): SignedProfile =>
     signProfile(makeProfile({ author: person.key, name: as, issuedAt: Date.parse('2026-12-20T09:00:00Z') }), device.seed, device.proof)
   let card = name === null ? null : sign(name)
+  const removals = (): DeviceRemoval[] => options.removals?.() ?? []
   return {
     person: person.key,
     device: device.key,
@@ -141,15 +145,15 @@ export function testActor(
       card = sign(as)
       return Promise.resolve(card)
     },
-    removalsFor: () => [],
+    removalsFor: removals,
     invite: (input) => Promise.resolve(makeInboxInvitation(input, device.seed, device.proof)),
-    openInvitation(invitation) {
-      const known = { removals: [] }
-      // A computer approved with a code word holds its own key alone, and opens through the wrap made for it.
-      if (options.holdsPersonKey === false || invitation.invitation.wraps.some((wrap) => wrap.to === device.key))
-        return Promise.resolve(openInboxInvitation(invitation, device.seed, known))
-      return Promise.resolve(openInboxInvitation(invitation, person.seed, known))
-    },
+    ...invitationCalls({
+      device: device.key,
+      withDevice: (task) => Promise.resolve(task(device.seed)),
+      withPerson: (task) => Promise.resolve(options.holdsPersonKey === false ? null : task(person.seed)),
+      removalsFor: removals,
+    }),
+    inboxNote: (input) => Promise.resolve(signInboxNote(input, device.seed, device.proof)),
     inboxRead: ({ domain, at }) => Promise.resolve(signInboxRead({ domain, person: person.key, askedAt: at, nonce: nonce() }, device.seed, device.proof)),
     inboxDelete: ({ at, ...named }) => Promise.resolve(signInboxDelete({ ...named, askedAt: at, nonce: nonce() }, device.seed, device.proof)),
   }

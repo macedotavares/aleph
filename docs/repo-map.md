@@ -117,7 +117,7 @@ Showing 40 of 148, most imported first.
 
 ## packages/identity
 
-Showing 25 of 155, most imported first.
+Showing 25 of 159, most imported first.
 
 - `canonicalJson` (function) packages/identity/src/canonical-json.ts, 17 files
 - `publicKeyOf` (function) packages/identity/src/keys.ts, 13 files
