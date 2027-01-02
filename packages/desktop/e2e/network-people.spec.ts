@@ -182,6 +182,30 @@ async function peopleStandsWithWords(page: Page): Promise<void> {
   await setTheme(page, 'light')
 }
 
+/**
+ * A person's disc on `line`: centred on their words, name top to handle bottom, and its initial centred on it,
+ * from pixels, in both themes.
+ */
+async function discSitsWithWords(page: Page, line: Locator): Promise<void> {
+  const centre = (ink: { top: number; bottom: number }) => (ink.top + ink.bottom) / 2
+  for (const theme of ['light', 'dark']) {
+    await setTheme(page, theme)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(300)
+    const box = present(await line.locator('.person-disc').boundingBox())
+    // A disc's fill is faint on the window's, so its edge is read at a low threshold.
+    const disc = present(await inkIn(page, { x: box.x - 2, y: box.y - 2, width: box.width + 4, height: box.height + 4 }, 6))
+    const initial = present(await inkIn(page, { x: box.x + 4, y: box.y + 4, width: box.width - 8, height: box.height - 8 }))
+    const words = present(await inkIn(page, present(await line.locator('.person-words').boundingBox())))
+    const off = centre(disc) - centre(words)
+    const inside = centre(initial) - centre(disc)
+    console.log(`[ink] ${theme}: a person’s disc ${off.toFixed(2)} px off their words, the initial ${inside.toFixed(2)} px off the disc`)
+    expect(Math.abs(off), `the disc level with the words, ${theme}: ${off.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+    expect(Math.abs(inside), `the initial centred on the disc, ${theme}: ${inside.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+  }
+  await setTheme(page, 'light')
+}
+
 /** In Ana's open Share window, names Bea by her handle and presses Share, which closes it. */
 async function shareWithBea(a: Page): Promise<void> {
   const field = dialogOf(a).getByLabel('Share with', { exact: true })
@@ -340,6 +364,7 @@ test.describe('sharing with a person', () => {
       await field.press('Enter')
       await expect(offer).toHaveCount(0)
       await expect(member(a, BEA)).toContainText('Not shared yet')
+      await discSitsWithWords(a, member(a, BEA))
       // The field is empty again, with the caret drawn at its start.
       const caretAt = async () => present(await dialogOf(a).locator('.drawn-caret').boundingBox()).x - present(await field.boundingBox()).x
       await expect.poll(caretAt).toBeLessThan(12)

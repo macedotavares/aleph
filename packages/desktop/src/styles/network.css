@@ -144,19 +144,6 @@
   min-width: 0;
 }
 
-.person-disc {
-  display: grid;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-full);
-  corner-shape: round;
-  background: var(--surface-selected);
-  color: var(--ink-muted);
-  font-size: var(--type-caption-size);
-  place-items: center;
-}
-
 .person-words {
   display: flex;
   flex-direction: column;

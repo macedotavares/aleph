@@ -3,7 +3,7 @@
 // and in their toasts.
 
 import { describe, expect, it } from 'vitest'
-import { cutName, namesInWords } from './name-words.js'
+import { cutName, initialOf, namesInWords } from './name-words.js'
 import { joinedToast } from './sharing-words.js'
 import { DIALOG, TOASTS, UNPUBLISH } from './published-words.js'
 
@@ -49,5 +49,17 @@ describe('a name in a sentence', () => {
     expect(namesInWords(['Ana', 'Bea', 'Cai'])).toBe('Ana, Bea and Cai')
     expect(namesInWords(['Ana', 'Bea', 'Cai', 'Dan'])).toBe('Ana, Bea and 2 more')
     expect(namesInWords([LONG])).toBe('Trip plan Trip plan Trip…')
+  })
+})
+
+describe('the initial on a person’s disc', () => {
+  it.each([
+    ['Bea Sousa', 'B'],
+    ['  ana', 'A'],
+    ['@bea@pub.example', 'B'],
+    ['', '?'],
+    ['🙂 Cai', '🙂'],
+  ])('is the first letter of %j, as a capital', (name, initial) => {
+    expect(initialOf(name)).toBe(initial)
   })
 })
