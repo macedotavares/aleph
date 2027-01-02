@@ -375,6 +375,25 @@ describe('keepCopySteps', () => {
     }
   })
 
+  // Backlog #2436: an empty node under that id would keep the node from arriving if Ana ever shared it.
+  it('keeps a mention of a node Ana never shared, and a full load makes no node for it', () => {
+    const camping = '019b5a10-0000-7000-8000-00000000b0ff'
+    const mention = `Pack [[id:${camping}][private node]] and maps`
+    asSharing(db, () => updateBlock(ctx, MAP, mention, null))
+    keep()
+    expect(contentOf(idOf(MAP))).toBe(mention)
+    const again = mkdtempSync(join(tmpdir(), 'aleph-kept-copy-load-'))
+    const loaded = openDatabase(again)
+    try {
+      loadWorkspace(loaded, joinFolder(renderFolder(db).files).text, { zone: ZONE })
+      expect(loaded.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(idOf(MAP))).toBe(mention)
+      expect(loaded.prepare('SELECT 1 FROM blocks WHERE id = ?').get(camping)).toBeUndefined()
+    } finally {
+      loaded.close()
+      rmSync(again, { recursive: true, force: true })
+    }
+  })
+
   it('with the copy’s rows arrived already, writes no row and points a link only this computer held at the copy', () => {
     const old = sharedOf(TRIP)
     arriveCopy(old)

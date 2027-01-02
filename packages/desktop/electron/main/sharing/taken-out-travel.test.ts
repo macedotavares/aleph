@@ -28,6 +28,8 @@ import {
   PACK,
   TRIP,
   TRIP_WORKSPACE,
+  copiedWorkspace,
+  FERRY,
   documentOf,
   heading,
   member,
@@ -271,4 +273,48 @@ describe('a row that leaves a shared node', () => {
     expect(b.text(maps)).toBe('The harbour map')
     await agree(a, b)
   }, 60_000)
+})
+
+// Backlog #2436: Ana's row in the plan mentions her Notes, which she hasn't shared, and Bea moves the row to her Notebook.
+describe('a mention of a node its author keeps private, in a row moved out', () => {
+  const MENTION = `See [[id:${NOTES}][Notes]] and maps`
+
+  /** Ana shares her Notes with `one` by a link, as she would weeks later. */
+  async function notesShared(a: Member, one: Member): Promise<void> {
+    expect(await a.service.share(NOTES)).toEqual({ ok: true })
+    await until('the relay holds the Notes', async () => (await a.service.nodes()).find(({ node }) => node === NOTES)?.opened === true)
+    const invited = await a.service.invite(NOTES)
+    if (!invited.ok) throw new Error(`the invitation was refused: ${invited.reason}`)
+    expect(await one.service.join(invited.link)).toEqual({ ok: true })
+  }
+
+  it.each([
+    ['in the index she moved it in', false],
+    ['in an index built again from her files', true],
+  ])(
+    'reads “private node” with no node made for it, and takes the node’s name once Ana shares it, %s',
+    async (_where, rebuilt) => {
+      const a = join('ana', TRIP_WORKSPACE.replace('Book the ferry', MENTION))
+      const b = join('bea', EMPTY_WORKSPACE + heading(3, 'Notebook', NOTEBOOK))
+      await shareWith(a, b, TRIP, MAPS)
+      movePlacement(b.ctx, placeOf(b, FERRY), NOTEBOOK, positionAfterLast(b.db, NOTEBOOK))
+      const own = lastUnder(b, NOTEBOOK)
+      const unshared = `See [[id:${NOTES}][private node]] and maps`
+      expect(b.text(own)).toBe(unshared)
+      await until('both documents agree', () => documentOf(a, TRIP) === documentOf(b, TRIP))
+      let one = b
+      if (rebuilt) {
+        const workspace = copiedWorkspace(b, roots)
+        await b.service.stop()
+        one = member({ actor: b.actor, relay: relay.address, text: '', clock: () => Date.now(), roots, workspace })
+        members.push(one)
+      }
+      expect([one.text(own), one.text(NOTES)]).toEqual([unshared, undefined])
+      await notesShared(a, one)
+      await until('the link takes the node’s name', () => one.text(own) === MENTION)
+      expect(one.text(NOTES)).toBe('Notes')
+      expect(one.notes).toEqual([])
+    },
+    60_000,
+  )
 })

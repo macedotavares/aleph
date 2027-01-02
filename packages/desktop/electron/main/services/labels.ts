@@ -36,7 +36,7 @@
 // and its end clears it.
 
 import type { Database } from 'better-sqlite3'
-import { formatOrgLink, present, type RelabelReceipt, now as clockNow } from '@aleph/shared'
+import { PRIVATE_NODE_LABEL, formatOrgLink, present, type RelabelReceipt, now as clockNow } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { blockLabel, notCode } from './code-blocks.js'
 import { type Ctx } from './context.js'
@@ -98,6 +98,30 @@ export function rewriteMentionLabels(db: Database, id: string, from: string, to:
     touched.push({ id: candidate.id, before: candidate.content, after: updated })
   }
   return touched
+}
+
+/**
+ * The person's own mentions of a node that was someone else's alone, given
+ * its name as it arrives (backlog #2436): a link that reads "private node",
+ * and one with no words, which another of their computers holds until the node
+ * reaches it. The window leaves a label that isn't the node's name alone, so
+ * nothing later would name them. A row in the Trash takes it too, for its
+ * Restore. A shared node's rows are its document's, which labels them itself.
+ */
+export function nameArrived(db: Database, id: string): void {
+  const held = statement(
+    db,
+    `SELECT DISTINCT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id
+      WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND ${notCode('b')}${holders('own', 'b.id')}`,
+  ).all(id) as Array<{ id: string; content: string }>
+  if (held.length === 0) return
+  const node = statement(db, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as NamedText
+  const named = formatOrgLink(id, blockLabel(node.content, node.kind))
+  const update = statement(db, 'UPDATE blocks SET content = ? WHERE id = ?')
+  for (const { id: row, content } of held) {
+    const text = content.split(formatOrgLink(id, PRIVATE_NODE_LABEL)).join(named).split(`[[id:${id}]]`).join(named)
+    if (text !== content) update.run(text, row)
+  }
 }
 
 /**

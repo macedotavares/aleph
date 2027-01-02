@@ -209,6 +209,28 @@ describe('a link a shared row holds to a block the folder lacks (D10)', () => {
   })
 })
 
+describe('a link of the person’s own to a node someone else keeps private (#2436)', () => {
+  const row = (label: string): string => `Notes on [[id:${ELSEWHERE}][${label}]]`
+  const loadWith = (label: string): void => {
+    load(db, splitText(PRIVATE.replace('* Notes', `* ${row(label)}`), ZONE))
+  }
+
+  it('makes no node at a load, nor when the link’s block goes for good or a merge writes the row, and keeps its words', () => {
+    loadWith('private node')
+    expect(has(db, ELSEWHERE)).toBe(false)
+    expect(stubLinksToGone(db, 1, [ELSEWHERE], 'linked')).toEqual([])
+    expect(stubLinksToGone(db, 1, [NOTES], 'linking')).toEqual([])
+    expect(has(db, ELSEWHERE)).toBe(false)
+    expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(NOTES)).toBe(row('private node'))
+    expect(renderFolder(db).files.get(HOME_FILE)).toContain(row('private node'))
+  })
+
+  it('makes one under any other words, as a link to a node deleted for good does', () => {
+    loadWith('Bea’s tickets')
+    expect(parentsOf(db, ELSEWHERE)).toEqual([LIBRARY_BLOCK_ID])
+  })
+})
+
 describe('the shared nodes an open lists', () => {
   it('gives each shared node a row, and its room as its manifest names it', () => {
     load(db, splitText(PRIVATE, ZONE))

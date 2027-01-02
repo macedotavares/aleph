@@ -4,6 +4,7 @@
 
 import { randomUUID } from 'node:crypto'
 import {
+  PRIVATE_NODE_LABEL,
   FILE_FORMULA_OPTIONS,
   newBlockId,
   TRAIL_KIND,
@@ -335,10 +336,21 @@ function copyOwnValue(ctx: Ctx, ref: string, run: Run): string {
 }
 
 /**
+ * The text a pasted link lands as where this workspace doesn't have its node, or null where it stays a link: to a node
+ * here, or to one someone else keeps private.
+ */
+function wordsInstead(db: Database, uuid: string, label: string): string | null {
+  if (isLive(db, uuid) || (label === PRIVATE_NODE_LABEL && !blockExists(db, uuid))) return null
+  return labelAsText(label)
+}
+
+/**
  * A row's links as they should land: a link to a node this workspace has
  * points where a load would point it, and one to a node it doesn't have
  * becomes its label (a load would make a stub node for it in the Library),
- * as text that reads as the label did (`labelAsText`, backlog #1850).
+ * as text that reads as the label did (`labelAsText`, backlog #1850). A link
+ * to a node someone else keeps private stays: its words say so, and a load
+ * makes no node for it (`linkedNames`, backlog #2436).
  */
 function settleLinks(db: Database, content: string, selfId: string): string {
   if (!content.includes('[[id:')) return content
@@ -355,9 +367,10 @@ function settleLinks(db: Database, content: string, selfId: string): string {
       if (hit !== null) {
         const [idStart, labelStart, labelEnd] = hit
         const uuid = dec.decode(bytes.subarray(idStart, labelStart - 2))
-        if (!isLive(db, uuid)) {
+        const words = wordsInstead(db, uuid, dec.decode(bytes.subarray(labelStart, labelEnd)))
+        if (words !== null) {
           out.push(dec.decode(bytes.subarray(textStart, i)))
-          out.push(labelAsText(dec.decode(bytes.subarray(labelStart, labelEnd))))
+          out.push(words)
           i = labelEnd + 2
           textStart = i
           changed = true

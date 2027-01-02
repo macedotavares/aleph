@@ -219,7 +219,8 @@
   background-color: color-mix(in oklab, var(--tag-aqua) var(--pill-fill), transparent);
 }
 
-/* A mention of a node this workspace doesn't hold (D4): grey, reading
+/* A mention of a node this workspace doesn't hold (D4), in a shared node's
+   row or in one of the person's own (`lib/private-mention.ts`): grey, reading
    "private node", with no click and no line that fills on hover. The
    index holds no such node, so the pills' check marks it trashed too
    (`useAutoRenamePills`): the second selector outranks the trashed

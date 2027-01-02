@@ -263,6 +263,17 @@ describe('a paste of text from outside', () => {
     })
   })
 
+  // Backlog #2436: the words say that someone else keeps the node, and no load makes a node for it.
+  it('keeps a link to a node someone else keeps private, and turns one to a node in the Trash under the same words into text', () => {
+    withCtx(ctx => {
+      const theirs = formatOrgLink('ff000000-0000-4000-a000-0000000000ff', 'private node')
+      updateBlock(ctx, FIRST, 'private node', null)
+      trashBlock(ctx, FIRST)
+      paste(ctx, null, endOfPlans, `* see ${theirs} now\n* and ${formatOrgLink(FIRST, 'private node')}\n`)
+      expect(contents(ctx, PLANS)).toEqual([`see ${theirs} now`, 'and private node'])
+    })
+  })
+
   // Backlog #1850: the label becomes text that reads as the label did, its markers as written.
   it('turns a link to a node this workspace lacks into text that reads as its label, whatever its markers', () => {
     withCtx(ctx => {

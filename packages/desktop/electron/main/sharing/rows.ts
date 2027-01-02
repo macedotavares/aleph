@@ -33,6 +33,7 @@ import { statement } from '../db/statements.js'
 import { fillSharedBlocks, fillSharedBlocksSteps } from '../org-sync/shared-blocks.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
 import type { Ctx } from '../services/context.js'
+import { nameArrived } from '../services/labels.js'
 import { dropPrivate, privateUnder, putPrivate } from '../services/private-places.js'
 import { setBlockKind } from '../services/search.js'
 import { moveHomeToSharedSteps, sharedHomePlace } from '../services/shared-home.js'
@@ -114,7 +115,12 @@ export function makeRow(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, at
   if (facts !== null && facts.kind !== null) setBlockKind(ctx, at.id, facts.kind, { labels: 'keep' })
   // The text is written at the time the record says the row was last edited: a member's file reads as the owner's did.
   const edited = facts === null || facts.updated === 0 ? undefined : facts.updated
-  return updateBlock(ctx, at.id, document.rowContent(at.id, labelOf) ?? '', null, { labels: 'keep', ...(edited === undefined ? {} : { at: edited }) }).content
+  const { content } = updateBlock(ctx, at.id, document.rowContent(at.id, labelOf) ?? '', null, {
+    labels: 'keep',
+    ...(edited === undefined ? {} : { at: edited }),
+  })
+  nameArrived(ctx.db, at.id)
+  return content
 }
 
 /**
@@ -139,7 +145,9 @@ function fillStub(ctx: Ctx, document: SharedDocument, labelOf: LabelOf, id: stri
   const facts = document.facts(id)
   if (facts !== null && facts.kind !== null) setBlockKind(ctx, id, facts.kind, { labels: 'keep' })
   const edited = facts === null || facts.updated === 0 ? undefined : facts.updated
-  return updateBlock(ctx, id, document.rowContent(id, labelOf) ?? '', null, { labels: 'keep', ...(edited === undefined ? {} : { at: edited }) }).content
+  const { content } = updateBlock(ctx, id, document.rowContent(id, labelOf) ?? '', null, { labels: 'keep', ...(edited === undefined ? {} : { at: edited }) })
+  nameArrived(ctx.db, id)
+  return content
 }
 
 /** A place the document lists of a block whose heading stands elsewhere. */

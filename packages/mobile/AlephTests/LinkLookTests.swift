@@ -72,6 +72,13 @@ private func look(_ id: String) -> LinkLook.Look {
     #expect(a.runs.allSatisfy { a[$0.range].link == nil && a[$0.range].strikethroughStyle != nil })
 }
 
+// A node someone else keeps private (backlog #2436): the words say why it doesn't open, and nothing was deleted.
+@Test func aLinkToANodeSomeoneElseKeepsPrivateHasNoLineThroughItAndOpensNothing() {
+    let run = SnapshotRun(s: "private node", em: nil, kind: .link(id: "gone"), formula: nil)
+    let a = RowText.attributed(run, look: .trashed)
+    #expect(a.runs.allSatisfy { a[$0.range].link == nil && a[$0.range].strikethroughStyle == nil })
+}
+
 @Test func aTintedLinkOpensItsNodeInItsOwnInk() {
     let run = SnapshotRun(s: "One", em: nil, kind: .link(id: "one"), formula: nil)
     let tinted = RowText.attributed(run, look: look("one"))
