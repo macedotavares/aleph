@@ -221,52 +221,25 @@ describe('setList', () => {
   })
 
   it('takes from the index only the row a write made, under a page of 25,000 rows it has written (backlog #1978)', () => {
-    const root = mkdtempSync(join(tmpdir(), 'aleph-set-list-'))
-    const db = openDatabase(join(root, 'index'))
-    const store = new BucketStore(join(root, 'document.db'), 7n)
+    const p = seededPage(25_000)
     try {
-      const rows = 25_000
-      const page = 'a1978000-0000-4000-b000-000000000001'
-      const rowId = (i: number) => `a1978000-0000-4000-a000-${String(i).padStart(12, '0')}`
-      const at = Date.UTC(2026, 11, 24, 12)
-      const keys = generateNKeysBetween(null, null, rows)
-      db.transaction(() => {
-        const block = db.prepare('INSERT INTO blocks (id, content, created_at, updated_at) VALUES (?, ?, ?, ?)')
-        const place = db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)')
-        block.run(page, 'A long page', at, at)
-        place.run('p-page', page, null, 'a0', at)
-        keys.forEach((key, i) => {
-          block.run(rowId(i), `Row ${i}`, at, at)
-          place.run(`p-${i}`, rowId(i), page, key, at)
-        })
-      })()
-      const triggers = new DocumentTriggers(db)
-      triggers.install()
-      const reader = new DocumentReader(db)
-      const b = bucketOf(page, store.n)
-      seedBuckets(db, reader, store, 7n, [b], {
-        blocks: new Map(),
-        lists: new Map([[b, [page]]]),
-        settings: new Map(),
-        buckets: [b],
-        sharing: { any: false, theirs: false },
-      })
-      const reading = new WorkspaceReading(db, store, reader)
-      const translator = new Translator(db, store, reading, 'a-device', () => at)
-      const ctx = { db, requestOrgSync: () => {} }
+      const { page, reading, translator } = p
       for (let k = 0; k < 6; k++) {
-        createBlock(ctx, `A new row ${k}`, null, page, 'zz', { after: present(keys[3 + k]) })
+        p.createRow(`A new row ${k}`, 3 + k)
         const before = reading.indexListCounts()
-        translator.translate(triggers.drain())
+        translator.translate(p.triggers.drain())
         const after = reading.indexListCounts()
         // The first write reads the page whole and keeps it; each after it takes the one row it made.
         expect(after.whole - before.whole, `write ${k}: lists read whole`).toBe(k === 0 ? 1 : 0)
         expect(after.patched - before.patched, `write ${k}: rows patched`).toBe(k === 0 ? 0 : 1)
-        const inBucket = listIn(store.doc(b), page).map((e) => e.b)
-        expect(inBucket.length, `write ${k}`).toBe(rows + k + 1)
+        // Each walks only the stretch where the bucket's list and the index's differ, the first one too: the list it
+        // reads out of the bucket holds each block once.
+        expect(translator.walks(), `write ${k}: lists walked`).toEqual({ whole: 0, stretch: k + 1 })
+        const inBucket = p.inBucket().map((e) => e.b)
+        expect(inBucket.length, `write ${k}`).toBe(25_000 + k + 1)
         expect(
           inBucket.join() ===
-            reader
+            p.reader
               .list(page)
               .map((e) => e.b)
               .join(),
@@ -278,9 +251,85 @@ describe('setList', () => {
       // the bucket's commit. A bound in ms here would pass or fail with the Mac's load: the build's 100,000-row
       // page holds the main process's time around each write (e2e/long-page-100k.spec.ts).
     } finally {
+      p.close()
+    }
+  }, 60_000)
+
+  it('walks a list whole when its bucket holds a block twice, as a merge of two computers can leave it, and writes what the search from the start wrote', () => {
+    const p = seededPage(600)
+    try {
+      const doc = p.store.doc(p.b)
+      const lists = doc.getMap('lists')
+      const list = lists.get(p.page) as Loro.LoroMovableList
+      list.insert(10, value({ b: p.rowId(400) }))
+      list.free()
+      lists.free()
+      doc.commit()
+      const had = p.inBucket()
+      p.createRow('A new row', 3)
+      const target = p.reader.list(p.page)
+      p.translator.translate(p.triggers.drain())
+      expect(p.translator.walks()).toEqual({ whole: 1, stretch: 0 })
+      expect(p.inBucket()).toEqual(written(had, target, setListBySearch).after)
+    } finally {
+      p.close()
+    }
+  })
+})
+
+/**
+ * A page of `rows` rows in an index of its own, seeded into its bucket as a session's document seeds it, with the
+ * translator that writes under it and a row maker. `close` takes it all away.
+ */
+function seededPage(rows: number) {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-set-list-'))
+  const db = openDatabase(join(root, 'index'))
+  const store = new BucketStore(join(root, 'document.db'), 7n)
+  const page = 'a1978000-0000-4000-b000-000000000001'
+  const rowId = (i: number) => `a1978000-0000-4000-a000-${String(i).padStart(12, '0')}`
+  const at = Date.UTC(2026, 11, 24, 12)
+  const keys = generateNKeysBetween(null, null, rows)
+  db.transaction(() => {
+    const block = db.prepare('INSERT INTO blocks (id, content, created_at, updated_at) VALUES (?, ?, ?, ?)')
+    const place = db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)')
+    block.run(page, 'A long page', at, at)
+    place.run('p-page', page, null, 'a0', at)
+    keys.forEach((key, i) => {
+      block.run(rowId(i), `Row ${i}`, at, at)
+      place.run(`p-${i}`, rowId(i), page, key, at)
+    })
+  })()
+  const triggers = new DocumentTriggers(db)
+  triggers.install()
+  const reader = new DocumentReader(db)
+  const b = bucketOf(page, store.n)
+  seedBuckets(db, reader, store, 7n, [b], {
+    blocks: new Map(),
+    lists: new Map([[b, [page]]]),
+    settings: new Map(),
+    buckets: [b],
+    sharing: { any: false, theirs: false },
+  })
+  const reading = new WorkspaceReading(db, store, reader)
+  const translator = new Translator(db, store, reading, 'a-device', () => at)
+  const ctx = { db, requestOrgSync: () => {} }
+  return {
+    store,
+    reader,
+    reading,
+    translator,
+    triggers,
+    page,
+    rowId,
+    b,
+    /** A row made under the page, just after its row at `after`. */
+    createRow: (text: string, after: number) => createBlock(ctx, text, null, page, 'zz', { after: present(keys[after]) }),
+    /** The page's list as its bucket holds it. */
+    inBucket: () => listIn(store.doc(b), page),
+    close: () => {
       store.close()
       db.close()
       rmSync(root, { recursive: true, force: true })
-    }
-  }, 60_000)
-})
+    },
+  }
+}
