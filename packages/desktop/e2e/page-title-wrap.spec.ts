@@ -275,7 +275,7 @@ test('the caret walks a wrapped title’s lines, by click, the line keys and the
 
 for (const scale of [2, 1]) {
   test(`the icon and a task’s box stand on the first line’s capitals and its button opens the panel, at ${scale}×`, async () => {
-    const ws = await launchWith(ORG, { switches: [`--force-device-scale-factor=${scale}`] })
+    const ws = await launchWith(ORG, { env: { ALEPH_IDENTITY: '1' }, switches: [`--force-device-scale-factor=${scale}`] })
     const { page } = ws
     // Linux's Noto draws its picture lower than Apple Color Emoji's.
     const room = process.platform === 'darwin' ? 0.75 : 2.5
