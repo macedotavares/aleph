@@ -67,11 +67,7 @@ export async function publishPlan(on: Sender, root: string, known: Known): Promi
   const heldElsewhere = (id: string): boolean => rootsHolding(on.db, owner, id).some((other) => other !== root)
   const { send, counts } = await compareInUnits(bodies, receipts, [...readMembers(on.db, root), ...heldBack], heldElsewhere, on.removed ?? (() => false))
   const row = readRoot(on.db, root)
-  const ctx = on.getCtx()
-  const byMention =
-    ctx === null || row === null
-      ? { rows: 0, opened: [], closed: [] }
-      : await mentionChanges({ ctx, root, author: on.author, members: new Set(members), isPublished }, send, receipts)
+  const byMention = await mentionChanges({ getCtx: on.getCtx, root, author: on.author, members: new Set(members), isPublished }, send, receipts)
   const within = rootsHolding(on.db, owner, root).find((other) => other !== root)
   const { account } = known
   const takenDown = takenDownHere(on, owner, root)

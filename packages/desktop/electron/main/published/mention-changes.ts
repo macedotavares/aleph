@@ -37,7 +37,8 @@ export interface MentionChanges {
 }
 
 interface Call {
-  ctx: Ctx
+  /** The open workspace, asked again at each row: a reload builds another index between two of them. */
+  getCtx: () => Ctx | null
   root: string
   author: PublicKeyHex
   /** Every block the walk reached. */
@@ -65,7 +66,9 @@ const nameOf = (db: Database, id: string): string => {
 
 /** The rows among `changed` whose mentions are their whole difference from `receipts`, and the nodes they mention. */
 export async function mentionChanges(call: Call, changed: readonly PublishedBlock[], receipts: ReadonlyMap<string, Receipt>): Promise<MentionChanges> {
-  const { ctx, root, author, members, isPublished } = call
+  const { getCtx, root, author, members, isPublished } = call
+  const ctx = getCtx()
+  if (ctx === null) return { rows: 0, opened: [], closed: [] }
   const { db } = ctx
   const colors = tagColorsByName(db)
   const isPublic = (id: string): boolean => members.has(id) || (isPublished(id) && !apart(db, root, id))
@@ -92,7 +95,9 @@ export async function mentionChanges(call: Call, changed: readonly PublishedBloc
   /** Whether a node could be why: one public now, as the instance holds it, or one of the person's own that isn't. */
   const canBeWhy = (id: string): boolean => (isPublic(id) ? isPublished(id) : !isPublished(id) && !someoneElses(db, id)) && nameOf(db, id) !== ''
 
+  const replaced = (): boolean => getCtx()?.db !== db
   await eachInUnits(changed, (body) => {
+    if (replaced()) return
     const held = receipts.get(body.id)
     if (held === undefined || left <= 0 || markOf(db, body.id) === null) return
     const why = [...made(body, new Set()).asked].filter(canBeWhy)
@@ -106,5 +111,6 @@ export async function mentionChanges(call: Call, changed: readonly PublishedBloc
       return
     }
   })
-  return { rows, opened: [...opened.values()], closed: [...closed.values()] }
+  // The rows of an index that was replaced midway stay ordinary changes: the window asks again once it hears of the new one.
+  return replaced() ? { rows: 0, opened: [], closed: [] } : { rows, opened: [...opened.values()], closed: [...closed.values()] }
 }
