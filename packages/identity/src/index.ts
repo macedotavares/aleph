@@ -57,7 +57,16 @@ export {
   type OwnerWrapInput,
   type WrapInput,
 } from './shared-node.js'
-export { checkInboxInvitation, invitationDevices, makeInboxInvitation, openInboxInvitation, type InvitationInput } from './inbox.js'
+export {
+  checkInboxInvitation,
+  invitationDevices,
+  makeInboxInvitation,
+  openInboxInvitation,
+  openPassedInvitation,
+  passInvitationKey,
+  type InvitationInput,
+} from './inbox.js'
+export { checkInboxNote, signInboxNote, type InboxNoteInput } from './inbox-note.js'
 export { checkInboxDelete, checkInboxRead, signInboxDelete, signInboxRead } from './inbox-requests.js'
 export { checkSignedBlock, fingerprintOf, fingerprintOfCanonical, publishedBlock, signBlock } from './signed-block.js'
 export { checkSigned, makeDeviceStatement, makeHolder, makePublishGrant, makeRemoval, signAs, verifyStatement, type DeviceSigned } from './statements.js'

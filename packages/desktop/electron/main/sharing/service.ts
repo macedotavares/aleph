@@ -253,6 +253,7 @@ export class SharingService {
     if (actor.devices.length === attached.devices.length && actor.devices.every((device, i) => device === attached.devices[i])) return
     attached.devices = actor.devices
     for (const node of attached.nodes.values()) if (node.keys.node !== null) pump(node)
+    attached.inbox.reader.passOn()
   }
 
   /**
@@ -351,14 +352,16 @@ export class SharingService {
   }
 
   private inboxOf(actor: Actor, people: People, attached: () => Attached): Inbox {
-    const { dir, home, held, fetch } = this.deps.people
+    const { dir, home, held, hold, fetch } = this.deps.people
     return new Inbox({
       actor,
       people,
       dir,
       folder: this.deps.folder,
+      devices: () => attached().devices,
       home,
       held,
+      hold,
       fetch,
       clock: this.clock,
       wait: this.wait,

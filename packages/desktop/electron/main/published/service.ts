@@ -482,6 +482,14 @@ export class PublishedService {
     }
   }
 
+  /** The person's instance, named by another of their computers while the app runs (#2262): the handle they hold there is asked for, as an open asks. */
+  async learnt(domain: string): Promise<void> {
+    const person = this.person()
+    if (person === null || this.stopped) return
+    const account = await this.accounts.ensure(domain, person)
+    if (account.ok) this.tell()
+  }
+
   /** At each change set: another workspace's keeper is retired at once, and the open one's made once every listener has heard. */
   private follow(): void {
     const ctx = this.o.getCtx()

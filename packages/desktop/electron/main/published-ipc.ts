@@ -134,6 +134,16 @@ export function startPublished(options: PublishedStart): void {
   register()
 }
 
+/** Another computer of the person's named `domain` as their instance: the handle they hold there shows from now on, with no restart. */
+export function learnInstance(domain: string): void {
+  void running?.service
+    .then((service) => service?.learnt(domain))
+    .catch((error: unknown) => {
+      // why: the next open of the workspace asks again.
+      logFailure('the instance learnt', error)
+    })
+}
+
 /** Stops the service. Every later call answers as if publishing were off. */
 export function stopPublished(): void {
   const current = running

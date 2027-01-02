@@ -4,7 +4,7 @@
 // takes no place in the inbox, and it is a request again after an unblock, on
 // each of the person's computers and after a restart. Every person is invented.
 
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NetworkRequest } from '@aleph/shared'
@@ -23,7 +23,20 @@ import {
 } from '../../../../relay/src/test-support/parties.js'
 import { AT, startTestRelay, type TestRelay } from '../../../../relay/src/test-support/relay.js'
 import { acceptRequest, readInbox, requestAt, testInstance, type InboxLimits, type TestInstance } from './test-instance.js'
-import { EMPTY_WORKSPACE, FERRY, NOTES, TRIP, TRIP_WORKSPACE, member, quickWait, removeRoots, testActor, until, type Member } from './test-support.js'
+import {
+  EMPTY_WORKSPACE,
+  FERRY,
+  NOTES,
+  TRIP,
+  TRIP_WORKSPACE,
+  carryFolder,
+  member,
+  quickWait,
+  removeRoots,
+  testActor,
+  until,
+  type Member,
+} from './test-support.js'
 import type { Wait } from './relay-client.js'
 
 const roots: string[] = []
@@ -119,15 +132,6 @@ const heldDir = (one: Member): string => join(one.folder, '.aleph', 'inbox-held'
 const heldFiles = (one: Member): string[] =>
   (existsSync(heldDir(one)) ? readdirSync(heldDir(one)) : []).map((name) => /-(held|answered)\.json$/u.exec(name)?.[1] ?? name).sort()
 
-/** The folder's sync, from one computer of Bea's to another: who is blocked, and the files of what was held back, as `from` has them. */
-function carry(from: Member, to: Member): void {
-  mkdirSync(join(to.folder, '.aleph'), { recursive: true })
-  for (const name of ['people.json', 'inbox-held']) {
-    rmSync(join(to.folder, '.aleph', name), { recursive: true, force: true })
-    if (existsSync(join(from.folder, '.aleph', name))) cpSync(join(from.folder, '.aleph', name), join(to.folder, '.aleph', name), { recursive: true })
-  }
-}
-
 /** A moment passes, so what the person does next is noted later than what they did before. */
 const later = (): void => {
   vi.setSystemTime(Date.now() + 1000)
@@ -209,29 +213,29 @@ describe('a block', () => {
     await shareWithBea(a)
     later()
     await blockSender(laptop, 1)
-    carry(laptop, desktop)
+    carryFolder(laptop, desktop)
     // The desktop learns of the block from the folder, and holds back what Ana shares next.
     await shareWithBea(a, NOTES)
     await heldBackAt(desktop, 2)
     expect((await desktop.service.state()).people).toMatchObject([{ person: ana.key, blocked: true }])
     expect([heldFiles(laptop), heldFiles(desktop)]).toEqual([['held'], ['held', 'held']])
     // A sync that brings the laptop's files over the desktop's loses nothing: the desktop writes again what it holds.
-    carry(laptop, desktop)
+    carryFolder(laptop, desktop)
     expect(heldFiles(desktop)).toEqual(['held'])
     expect(await readInbox(desktop)).toEqual([])
     expect(heldFiles(desktop)).toEqual(['held', 'held'])
-    carry(desktop, laptop)
+    carryFolder(desktop, laptop)
     later()
     expect(await laptop.service.network({ do: 'unblock', person: ana.key })).toEqual({ ok: true })
     await until('the laptop shows both', async () => (await nodesAt(laptop)).length === 2)
-    carry(laptop, desktop)
+    carryFolder(laptop, desktop)
     await until('the desktop shows both', async () => (await nodesAt(desktop)).length === 2)
     // A no on one holds on the other.
     const trip = (await requestsOf(desktop)).find(({ node }) => node === TRIP)
     if (trip === undefined) throw new Error('no request')
     expect(await desktop.service.network({ do: 'decline', room: trip.room, from: ana.key })).toEqual({ ok: true })
     expect(await nodesAt(desktop)).toEqual([NOTES])
-    carry(desktop, laptop)
+    carryFolder(desktop, laptop)
     expect(await nodesAt(laptop)).toEqual([NOTES])
     expect([heldFiles(laptop), inboxOfBea()]).toEqual([['answered', 'held'], 0])
     expect([desktop.notes, laptop.notes]).toEqual([[], []])

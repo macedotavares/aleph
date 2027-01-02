@@ -9,7 +9,9 @@
 // rule and a tick, the text a tag's formula builds, a field filled from the row above on a Tab, the tag's colour and
 // icon, a rename, and a row made under the tagged row with every one of them switched on. The tag itself comes off the
 // node's row and goes back in her index and files alone (#2428): a replace, a delete, a removal by hand, and each
-// one's undo and redo, driven through the window's History as the app drives them.
+// one's undo and redo, driven through the window's History as the app drives them. A text step's undo and redo send
+// the content kind of the text they write back (#2440): in the node's row holding a link, on her own row, and on a row
+// her tag builds.
 //
 // The relay runs in this process, over a real socket. `Date` is pinned, so both files stamp alike.
 
@@ -21,9 +23,11 @@ import {
   PRIVATE_NODE_LABEL,
   SHARED_NOT_YET,
   TEMPLATE_KIND,
+  contentKind,
   newBlockId,
   present,
   type OutlineEdit,
+  type RelabelReceipt,
   type ReplacedTag,
   type TagBackItem,
 } from '@aleph/shared'
@@ -39,6 +43,7 @@ import { setNodeIcon } from '../services/node-looks.js'
 import { applyOutlineEdit } from '../services/outline-edit.js'
 import { positionAfterLast } from '../services/positions.js'
 import { createPropertyDefinition, updatePropertyDefinition } from '../services/property-definitions.js'
+import { restoreLabels, takeRelabelReceipt } from '../services/labels.js'
 import { ensureTagContainer, getOrCreateTagBlock } from '../services/tag-blocks.js'
 import { setTagChildTag } from '../services/tag-children.js'
 import { setTagColor } from '../services/tag-colors.js'
@@ -350,6 +355,8 @@ interface WindowHistory {
   redo: () => Promise<void>
   recordDeleteTag: (tag: string) => Promise<void>
   recordReplaceTag: (old: string, next: string) => Promise<ReplacedTag>
+  /** A text the main process wrote, recorded as the window records one: a step of its own, the row's kind on both sides. */
+  recordText: (blockId: string, before: string, after: string) => void
   /** A tag added and taken off by hand, as the window's recording service sends and records each. */
   recorded: { addTag: (blockId: string, tag: string) => Promise<unknown>; removeTag: (blockId: string, tag: string) => Promise<unknown> }
   /** Each call a service refused, or that no answer here knows: the History passes over a call that throws. */
@@ -383,6 +390,21 @@ async function windowOf(one: Member): Promise<WindowHistory> {
     },
     takeAwayMade: (blockId: string) => takeAwayMade(ctx, blockId),
     applyOutlineEdit: (edit: OutlineEdit) => applyOutlineEdit(ctx, edit),
+    // The window's text write, as `ipc.ts` sends it and `ipc/registry.ts` answers it.
+    updateBlock: (
+      id: string,
+      content: string,
+      blockType: string | null,
+      opts: { labelsLater?: boolean; keepLabels?: boolean; origin?: { after: string | null } } = {},
+    ) =>
+      updateBlock(ctx, id, content, blockType, {
+        labels: opts.labelsLater === true ? 'later' : opts.keepLabels === true ? 'keep' : 'now',
+        ...(opts.origin !== undefined ? { origin: opts.origin.after } : {}),
+      }),
+    takeRelabelReceipt: (id: string) => takeRelabelReceipt(ctx.db, id),
+    restoreLabels: (receipt: RelabelReceipt) => {
+      restoreLabels(ctx, receipt)
+    },
     rebindPropertyValueRef: (valueId: string, refBlockId: string, label: string) => rebindPropertyValueRef(ctx, valueId, refBlockId, label),
     recordActivityEvent: () => undefined,
   }
@@ -424,7 +446,13 @@ async function windowOf(one: Member): Promise<WindowHistory> {
     },
   )
   const { historyStore } = await vi.importActual<{
-    historyStore: { clear: () => void; setRawService: (svc: object) => void; undo: () => Promise<void>; redo: () => Promise<void> }
+    historyStore: {
+      clear: () => void
+      setRawService: (svc: object) => void
+      undo: () => Promise<void>
+      redo: () => Promise<void>
+      run: (cmd: { kind: 'updateBlock'; blockId: string; before: string; after: string; beforeKind: null; afterKind: null }) => void
+    }
   }>(`${RENDERER}history-store.js`)
   const record = await vi.importActual<Pick<WindowHistory, 'recordDeleteTag' | 'recordReplaceTag'> & { setRawForRecord: (svc: object) => void }>(
     `${RENDERER}record.js`,
@@ -440,6 +468,9 @@ async function windowOf(one: Member): Promise<WindowHistory> {
     redo: () => historyStore.redo(),
     recordDeleteTag: record.recordDeleteTag,
     recordReplaceTag: record.recordReplaceTag,
+    recordText: (blockId, before, after) => {
+      historyStore.run({ kind: 'updateBlock', blockId, before, after, beforeKind: null, afterKind: null })
+    },
     recorded: new RecordedLocalDataService(service),
     refused,
   }
@@ -564,6 +595,100 @@ describe('a local tag on a row of a shared node comes off and goes back in her i
     expect(a.text(PACK)).toBe(`Pack the maps for [[id:${errand}][${PRIVATE_NODE_LABEL}]]`)
     expect(valuesOn(a, PACK)).toEqual([])
 
+    // The undo puts the link back on the old tag in her index, and Ana's text takes the old id again (#2440).
+    await win.undo()
+    expect(b.text(PACK)).toBe(`Pack the maps for [[id:${camping}][camping]]`)
+    await until('Ana’s index holds the old id', () => a.text(PACK) === seen)
+    await documentsAgree(a, b)
+    await win.redo()
+    expect(b.text(PACK)).toBe(`Pack the maps for [[id:${errand}][errand]]`)
+    await until('Ana’s index holds the new id again', () => a.text(PACK)?.includes(errand) === true)
+    await documentsAgree(a, b)
+    expect(win.refused).toEqual([])
+  }, 60_000)
+})
+
+/** A row's `blocks.type` in a member's index, beside the content kind its text holds: the two the index keeps equal. */
+function kindOf(one: Member, id: string): [unknown, unknown] {
+  const row = one.db.prepare('SELECT content, kind, type FROM blocks WHERE id = ?').get(id) as { content: string; kind: string | null; type: string | null }
+  return [row.type, contentKind(row.content, row.kind)]
+}
+
+/** Bea alone, with her own row "Weekend away" under Home carrying her tag `camping`: the tag's block id. */
+function beaAlone(): { b: Member; camping: string } {
+  const b = join('bea', EMPTY_WORKSPACE)
+  const camping = getOrCreateTagBlock(b.ctx, 'camping')
+  createBlock(b.ctx, 'Weekend away', null, HOME_BLOCK_ID, positionAfterLast(b.db, HOME_BLOCK_ID), { id: WEEKEND })
+  addTag(b.ctx, WEEKEND, 'camping')
+  return { b, camping }
+}
+
+describe('a text step’s undo and redo send the content kind of the text they write back (#2440)', () => {
+  it('in a shared row holding a link, a text edit is undone and redone, and Ana’s document takes both', async () => {
+    const { a, b } = await pair()
+    updateBlock(b.ctx, PACK, `Pack the maps for [[id:${FERRY}][Book the ferry]]`, null)
+    const linked = present(b.text(PACK))
+    await until('Ana’s index holds the link', () => a.text(PACK) === linked)
+    await documentsAgree(a, b)
+    const win = await windowOf(b)
+
+    const edited = linked.replace('the maps', 'the paper maps')
+    updateBlock(b.ctx, PACK, edited, contentKind(edited, null))
+    win.recordText(PACK, linked, edited)
+    await until('Ana’s index holds the edit', () => a.text(PACK) === edited)
+
+    await win.undo()
+    expect(b.text(PACK)).toBe(linked)
+    await until('Ana’s index takes the undo', () => a.text(PACK) === linked)
+    await documentsAgree(a, b)
+    await win.redo()
+    expect(b.text(PACK)).toBe(edited)
+    await until('Ana’s index takes the redo', () => a.text(PACK) === edited)
+    await documentsAgree(a, b)
+    expect(win.refused).toEqual([])
+  }, 60_000)
+
+  it('on her own row, the undo and redo of a text holding a link leave the row’s type as its text’s', async () => {
+    const { b } = beaAlone()
+    const linked = 'Weekend away, see [[https://example.org][the campsite]]'
+    updateBlock(b.ctx, WEEKEND, linked, contentKind(linked, null))
+    updateBlock(b.ctx, WEEKEND, 'Weekend away', null)
+    const win = await windowOf(b)
+    win.recordText(WEEKEND, linked, 'Weekend away')
+
+    await win.undo()
+    expect(b.text(WEEKEND)).toBe(linked)
+    expect(kindOf(b, WEEKEND)).toEqual(['link', 'link'])
+    await win.redo()
+    expect(kindOf(b, WEEKEND)).toEqual([null, null])
+    expect(win.refused).toEqual([])
+  }, 60_000)
+
+  it('on a row her tag builds, the undo and redo of its typed text leave the row’s type as its text’s', async () => {
+    const { b, camping } = beaAlone()
+    const formula = setTagTextBy(b.ctx, camping, 'formula')
+    updateBlock(b.ctx, present(formula).block.id, '=THIS', null)
+    buildAll(b.ctx)
+    // The typed text holds a link and a number by turns: the build gives the text, and the type is the text's.
+    updateBlock(b.ctx, WEEKEND, '2026', contentKind('2026', null))
+    buildAll(b.ctx)
+    expect(b.text(WEEKEND)).toBe('2026')
+    const linked = 'Weekend away, see [[https://example.org][the campsite]]'
+    updateBlock(b.ctx, WEEKEND, linked, contentKind(linked, null))
+    buildAll(b.ctx)
+    expect(kindOf(b, WEEKEND)).toEqual([null, null])
+    const win = await windowOf(b)
+    win.recordText(WEEKEND, '2026', linked)
+
+    await win.undo()
+    expect(kindOf(b, WEEKEND)).toEqual([null, null])
+    buildAll(b.ctx)
+    expect(b.text(WEEKEND)).toBe('2026')
+    expect(kindOf(b, WEEKEND)).toEqual(['number', 'number'])
+    await win.redo()
+    expect(kindOf(b, WEEKEND)).toEqual(['number', 'number'])
+    buildAll(b.ctx)
+    expect(kindOf(b, WEEKEND)).toEqual([null, null])
     expect(win.refused).toEqual([])
   }, 60_000)
 })

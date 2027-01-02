@@ -608,7 +608,9 @@ every invitation has its wrap. A computer that holds its own key alone opens wit
 own seed. The first step that fails gives the answer.
 
 1. A wrap's `to` is the public key of the seed (`no-wrap`). A computer approved after
-   the invitation was made has none, and neither has a stranger.
+   the invitation was made has none, and neither has a stranger. Such a computer may be
+   passed the key by another of the person's (A key passed between a person's computers,
+   below), and goes on from step 2 with that box.
 2. That wrap's box opens with the seed, for `aleph-inbox-v1`, and gives 32 bytes, and
    `sealed` opens under them (`bad-seal`).
 3. What the box holds is JSON in UTF-8 of the shape above, its `card` held only to be
@@ -632,6 +634,42 @@ another owner, gives no node, and the person is told that it is no longer there.
 A computer answered `no-wrap` still reads the body: who sent the invitation, under
 which handle, and for which room. It can't read the title, the card or the relay.
 
+### A key passed between a person's computers
+
+A computer the sender made no wrap for can still be given the invitation's key by another
+of the person's computers, which opens the invitation itself. It does so in a note, one
+JSON file for each computer that writes one, `.aleph/inbox-notes/<device key>.json` in the
+workspace's folder. That computer alone writes it.
+
+| Field        | Value                                           | What it says                                                              |
+| ------------ | ----------------------------------------------- | ------------------------------------------------------------------------- |
+| `v`          | `1`                                             | The version.                                                              |
+| `person`     | a public key                                    | The person whose computers the note is for, and whose device wrote it.    |
+| `domain`     | a domain                                        | The instance the person's inbox is on.                                    |
+| `written_at` | a time                                          | When it was written.                                                      |
+| `keys`       | a list of at most 1,000, each `{ of, to, box }` | An invitation's key, wrapped for the computer `to`.                       |
+| `yes`        | a list of at most 200 hashes, none twice        | Kept for an accept another computer finishes. Aleph writes an empty list. |
+
+`of` is the SHA-256 of the invitation's `sig`, hashed as its 128 hex characters in UTF-8.
+`box` is the wrap the sender would have made for `to`, 92 bytes in base64. The body is
+signed by the writing device under the purpose `inbox-note`, and the file holds
+`{ note, sig, signer }`. A note never holds a title, a name or a handle, sealed or not.
+
+A reader checks a note in this order, and takes nothing from one that fails: its shape and
+version, the device's statement and signature with the removals the reader knows, that
+the device and `person` are the reader's own person, and that the file goes by the
+device's key. A file refused because its computer was removed is deleted. Any other refused
+file is left alone. A file over 512 KB isn't read.
+
+The writer passes a key only after it opened the invitation with it, only for an
+invitation the person may still answer, and only to approved computers the sender made no
+wrap for. What a passed key opens is still proved by the sender's signature over the
+box, so a false key opens nothing (`bad-seal`). A computer that goes by no handle takes
+`domain` as its person's instance, and one that has an instance already keeps it.
+
+Someone who reads the folder learns the instance's domain, the computers' public keys, how
+many invitations wait for a later computer, and when the note was written.
+
 ### The caps
 
 Requests would be a channel for spam through titles and names (`docs/plans/network.md`,
@@ -644,7 +682,7 @@ points, as a name's are.
 | The sender's name   | 64 characters  | The card's own rules ([signed-block.md](signed-block.md), The name's rules). A card with a longer name fails the card's check, and the invitation is refused (`bad-card`).                                                                                                                               |
 | The relay's address | 255 characters | The reader. A longer one is `bad-content`.                                                                                                                                                                                                                                                               |
 | The box             | 4,096 bytes    | The instance, which can't read a title or a name and so counts bytes. It refuses a longer one (`too-large`). A title of 200 characters, a card whose name has 64 and a relay's address of 255 make a box of about 2,200 bytes, at four bytes of UTF-8 a character of the title and of the name.          |
-| The wraps           | 17             | The instance and every reader (`too-large`). The sender's Aleph wraps for the person's key and for at most 16 computers, those with the latest statements when the person has more. A computer left out is answered `no-wrap`.                                                                           |
+| The wraps           | 17             | The instance and every reader (`too-large`). The sender's Aleph wraps for the person's key and for at most 16 computers, those with the latest statements when the person has more. A computer left out is passed the key by another.                                                                    |
 | The whole document  | 12,288 bytes   | The instance, as canonical JSON, unless its operator sets another number (`invitation_bytes`, [instance-api.md](instance-api.md), Limits). The fullest invitation the caps above allow is 10,177 bytes: a box of 4,096 bytes, 17 wraps of 207 bytes each, a handle of 32 characters and a domain of 253. |
 
 **Cleaning a title.** The steps run in this order, so that every reader shows the same
@@ -1070,11 +1108,9 @@ after it is a roster, which `rosters` holds.
 - **The phone's use of the inbox.** The desktop leaves invitations and reads its
   person's inbox ([instance-api.md](instance-api.md), What Aleph does with an inbox).
   The phone app does neither yet.
-- **A computer approved after an invitation was made.** The invitation holds no wrap for
-  it, so that computer learns who sent it and for which room and can't read the rest
-  (`no-wrap`). The person's other computers open it. Nothing adds a wrap to an invitation
-  that is in an inbox already: the sender's Aleph doesn't make it again when the person
-  approves a computer, and the person's own computers don't pass its key on.
+- **An accept another computer finishes.** An accept on a computer that holds its own key
+  alone waits for a computer of the sender's that is on. The note's `yes` is there for the
+  person's other computers to finish it, and nothing writes or reads it yet.
 - **A computer the person's instance hasn't seen.** `readDevices` lists the computers
   that signed something the instance kept for the person, such as a block or a claim of
   a name. A computer that has only read its inbox isn't in the list, so a sender makes

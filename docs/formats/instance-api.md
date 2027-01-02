@@ -757,7 +757,8 @@ counts toward the person's `bytes_per_author`. A read is never refused for
 quota: when the statement would take the person past their bytes it is left
 out, and the read is answered all the same. A request the instance refused
 notes nothing. A computer listed this way opens the invitations made after its
-first read. For one made before, it has no wrap. A delete removes the invitation it names
+first read. For one made before, it has no wrap, and another of the
+person's computers passes it the key (What Aleph does with an inbox). A delete removes the invitation it names
 and answers `deleted`, or `unchanged` when the inbox holds none from that sender
 for that room, or holds one signed at another time.
 
@@ -1043,8 +1044,12 @@ before that. An instance that doesn't take the invitation is asked again after
 and wake. Only the computer that named the person leaves the invitation and
 takes it back.
 
-A computer approved after an invitation was made has no wrap of its key. It
-shows nothing of that invitation, and the person's other computers open it.
+A computer approved after an invitation was made has no wrap of its key, and it
+knows no instance to read. The person's other computers pass it both in a signed
+note in the workspace's folder ([shared-node.md](shared-node.md), A key passed
+between a person's computers), and it shows the request from then on. One of them
+has to be on once, after the invitation arrived and after the approval. While
+something waits, each computer looks at the folder every 15 seconds.
 
 **A node the person accepted on another computer.** That computer's log brings
 the node's room, so an invitation to it asks them nothing here: their Aleph

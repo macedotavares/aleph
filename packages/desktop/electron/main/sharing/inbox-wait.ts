@@ -13,8 +13,13 @@
 // `not-found`, and the reader's own pace stands alone until the next start or
 // wake asks the route again. A wake gives up the wait in hand, whose line most
 // likely died in the sleep, and opens another.
+//
+// Making a wait again reads a few small files about every 25 seconds. That runs
+// as `inbox-wait`, which an efficiency probe doesn't wait on (`AUDIT_TICKS`). A
+// read of the inbox that a wait leads to is work of its own, outside it.
 
 import { MOST_INBOX_WAIT_SECONDS, type PublicKeyHex } from '@aleph/shared'
+import { auditScope } from '../audit.js'
 import type { Actor } from '../identity/actor.js'
 import { clientFor } from '../published/client.js'
 import type { Wait } from './relay-client.js'
@@ -92,7 +97,10 @@ export class InboxWait {
 
   private async run(): Promise<void> {
     let next: Next = 'again'
-    while (next === 'again' && !this.stopped && this.host.held()) next = await this.once(this.host.home())
+    while (next === 'again' && !this.stopped) {
+      const domain = auditScope('inbox-wait', () => (this.host.held() ? this.host.home() : null))
+      next = domain === null ? 'end' : await this.once(domain)
+    }
     if (next === 'later') this.later()
   }
 
@@ -132,7 +140,7 @@ export class InboxWait {
     const asking = new AbortController()
     this.asking = asking
     try {
-      const body = await host.actor.inboxRead({ domain, at: host.clock() })
+      const body = await auditScope('inbox-wait', () => host.actor.inboxRead({ domain, at: host.clock() }))
       const after = this.mark?.domain === domain ? { query: { after: String(this.mark.mark) } } : {}
       const person: PublicKeyHex = host.actor.person
       const client = clientFor(domain, host.fetch, { timeoutMs: WAIT_TIMEOUT_MS })

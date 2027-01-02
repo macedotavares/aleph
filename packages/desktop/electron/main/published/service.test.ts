@@ -14,6 +14,8 @@ import { setUp, sharedWorld, type TestComputer } from '../identity/test-support.
 import type { Ctx } from '../services/context.js'
 import { createBlock } from '../services/block-edits.js'
 import { setPublished } from '../services/published-mark.js'
+import { claim } from './account.js'
+import { clientFor } from './client.js'
 import { PublishedService, type PublishedOptions } from './service.js'
 
 const WINDOW = 7
@@ -147,6 +149,19 @@ describe('the publishing service', () => {
       expect(await w.service.unpublish(LIST, WINDOW)).toEqual({ ok: true, value: { removed: 40 } })
       expect(markOf(w.db)).toBeNull()
       expect(w.service.list(0, 20)).toEqual({ total: 0, entries: [] })
+    })
+  })
+
+  it('shows the handle the person holds on an instance another of their computers named, as it is told', async () => {
+    await inWorld(async (w) => {
+      // Claimed beside the service, as on the person's other computer.
+      expect(await claim(clientFor(instance.domain, fetch), w.computer.service, w.handle, Date.now())).toMatchObject({ ok: true })
+      const told = vi.fn()
+      w.service.onChanged(told)
+      expect(w.service.state().accounts).toEqual([])
+      await w.service.learnt(instance.domain)
+      expect(w.service.state().accounts).toMatchObject([{ domain: instance.domain, handle: w.handle }])
+      expect(told).toHaveBeenCalledTimes(1)
     })
   })
 
