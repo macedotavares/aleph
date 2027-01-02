@@ -33,27 +33,34 @@ function blocksOf(db: Database, node: string): string[] {
   return statement(db, 'SELECT block_id FROM shared_blocks WHERE node_id = ?', { pluck: true }).all(node) as string[]
 }
 
+/** The rows in the Trash that went there from `node`, whose rows are `blocks`, those of another shared node left out. */
+function trashedFrom(db: Database, node: string, blocks: readonly string[]): string[] {
+  const trashed = trashedUnder(db, blocks)
+  if (trashed.length === 0) return trashed
+  const others = new Set(sharedRows(db, node))
+  return trashed.filter((id) => !others.has(id))
+}
+
 /**
- * Whether the person's index holds anything of theirs that needs the node: the outline holds it, a pin of one of
- * its rows, a link, a search, a field or a trail of theirs that names one of its rows, or a row in the Trash that
- * is one of its rows or was placed under one (a row they sent to the Trash from the node keeps its place there).
- * A node they only opened needs none of it, and leaves with nothing kept.
+ * Whether the person's index holds anything of theirs that needs the node: the outline holds it, or a pin, a link, a
+ * search, a field or a trail of theirs names one of its rows, those in the Trash with the rest. A row in the Trash
+ * keeps nothing by itself, whoever deleted it, and what it says is the node's (backlog #2287): a node they only opened
+ * leaves with nothing kept, and its rows in the Trash go with it.
  */
 export function keptByIndex(db: Database, node: string): boolean {
   const blocks = blocksOf(db, node)
   if (blocks.length === 0) return false
   if (liveAmong(db, [node]).has(node)) return true
+  const rows = [...blocks, ...trashedFrom(db, node, blocks)]
   const named = statement(
     db,
     `SELECT EXISTS (SELECT 1 FROM placements WHERE parent_id = @pins AND block_id ${IN_R})
          OR EXISTS (SELECT 1 FROM block_links l WHERE l.target ${IN_R} AND ${FROM_OUTSIDE})
          OR EXISTS (SELECT 1 FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
                      WHERE v.ref_block_id ${IN_R} AND bp.block_id NOT ${IN_R})
-         OR EXISTS (SELECT 1 FROM block_trails WHERE (from_id ${IN_R} OR to_id ${IN_R}) AND block_id NOT ${IN_R})
-         OR EXISTS (SELECT 1 FROM trash WHERE block_id ${IN_R})
-         OR EXISTS (SELECT 1 FROM placements p JOIN trash t ON t.block_id = p.block_id WHERE p.parent_id ${IN_R})`,
+         OR EXISTS (SELECT 1 FROM block_trails WHERE (from_id ${IN_R} OR to_id ${IN_R}) AND block_id NOT ${IN_R})`,
     { pluck: true },
-  ).get({ pins: FAVORITES_BLOCK_ID, ids: JSON.stringify(blocks) })
+  ).get({ pins: FAVORITES_BLOCK_ID, ids: JSON.stringify(rows) })
   return named === 1
 }
 
@@ -81,8 +88,7 @@ const FROM_OUTSIDE = `CASE l.source_kind WHEN 'value' THEN EXISTS (
 export function* keepCopySteps(ctx: Ctx, node: string, idOf: (id: string) => string, rows: boolean): Generator<number, void, void> {
   const { db } = ctx
   const blocks = blocksOf(db, node)
-  const others = new Set(sharedRows(db, node))
-  const trashed = trashedUnder(db, blocks).filter((id) => !others.has(id))
+  const trashed = trashedFrom(db, node, blocks)
   const all = [...blocks, ...trashed]
   const joins = yield* joinsOf(db, all)
   const makes = rows ? all : trashed.filter((id) => !inIndex(db, idOf(id)))
@@ -120,12 +126,12 @@ function fileCopy(ctx: Ctx, root: string): void {
 }
 
 /**
- * The shared node `node` taken out of the index whole, with nothing kept: its rows and what they own, its Trash
- * rows, and its room. The caller holds the transaction and has lifted the guard.
+ * The shared node `node` taken out of the index whole, with nothing kept: its rows and what they own, those that went
+ * to the Trash from it, and its room. The caller holds the transaction and has lifted the guard.
  */
 export function dropSharedNode(ctx: Ctx, node: string): void {
   const blocks = blocksOf(ctx.db, node)
-  for (const _ of dropSteps(ctx.db, node, blocks, { done: 0, step: 1 }));
+  for (const _ of dropSteps(ctx.db, node, [...blocks, ...trashedFrom(ctx.db, node, blocks)], { done: 0, step: 1 }));
   ctx.requestOrgSync()
 }
 
@@ -138,6 +144,7 @@ function* dropSteps(db: Database, node: string, rows: readonly string[], progres
   yield* deleteSteps(db, rows, progress)
   statement(db, 'DELETE FROM shared_nodes WHERE node_id = ?').run(node)
   statement(db, 'DELETE FROM shared_rooms WHERE node_id = ?').run(node)
+  statement(db, 'DELETE FROM shared_trash_waiting WHERE node_id = ?').run(node)
 }
 
 /**

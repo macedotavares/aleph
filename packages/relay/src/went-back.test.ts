@@ -10,7 +10,20 @@ import { makeEpoch, makeMemberAccept, makeMemberRemoval } from '@aleph/identity'
 import type { PublicKeyHex, RelayClientMessage, RelayServerMessage, RoomControl } from '@aleph/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ana as anaPerson, anaDesktop, anaLaptop, bea, beaLaptop, cai, caiLaptop, dan, danLaptop, tripPlan, type Device } from './test-support/parties.js'
-import { AT, connect, followOf, grantOf, knockOf, nextId, openOf, recordOf, startTestRelay, type Client, type TestRelay } from './test-support/relay.js'
+import {
+  AT,
+  connect,
+  epochWrap,
+  followOf,
+  grantOf,
+  knockOf,
+  nextId,
+  openOf,
+  recordOf,
+  startTestRelay,
+  type Client,
+  type TestRelay,
+} from './test-support/relay.js'
 
 const room = tripPlan.key
 const roots: string[] = []
@@ -133,7 +146,9 @@ describe('the control documents a relay lost', () => {
     await taken(ana, put(grantOf(dan.key, 'edit', 2)))
     const putBackNow = await copied()
     const [removal, epoch, grant] = [removalOf(dan.key, 3), epochOf(1, 4), grantOf(cai.key, 'view', 5)]
-    for (const control of [removal, epoch, grant]) await taken(ana, put(control))
+    await taken(ana, put(removal))
+    await taken(ana, { type: 'put-control', id: nextId(), room, control: epoch, wraps: [epochWrap(1)] })
+    await taken(ana, put(grant))
     await putBackNow()
     const [atDan, atBea] = [await device(danLaptop), await device(beaLaptop)]
     atDan.send(followOf(0, 0))

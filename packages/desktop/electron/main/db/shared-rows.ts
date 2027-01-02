@@ -28,8 +28,8 @@ import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, SHARED_BLOCK_ID } from '@aleph/or
 import { statement } from './statements.js'
 import { unitOf } from './transaction-units.js'
 
-/** Whether the workspace shares a node, and whether it holds a node someone else shared (`readShared`). */
-interface Shares {
+/** Whether the workspace shares a node, and whether it holds a node someone else shared (`sharedKinds`). */
+export interface Shares {
   /** Whether `shared_blocks` holds a row. */
   any: boolean
   /** Whether a room says someone else shared its node (`shared_rooms.theirs`). */
@@ -69,7 +69,7 @@ export function forgetShared(db: Database): void {
  * a transaction makes in a workspace that shares none. Both are asked together because just after a rebuild a node
  * someone else shared may have its room and no row in `shared_blocks` yet.
  */
-function readShared(db: Database): Shares {
+export function sharedKinds(db: Database): Shares {
   const held = keptOf(db)
   if (held?.shares != null) return held.shares
   const [any, theirs] = statement(db, 'SELECT EXISTS (SELECT 1 FROM shared_blocks), EXISTS (SELECT 1 FROM shared_rooms WHERE theirs = 1)').raw().get() as [
@@ -83,7 +83,7 @@ function readShared(db: Database): Shares {
 
 /** Whether the workspace shares a node: the one read a transaction makes in a workspace that shares none. */
 export function sharesAny(db: Database): boolean {
-  return readShared(db).any
+  return sharedKinds(db).any
 }
 
 /** The shared node `id` is a block of: its own id for the node itself; null for a block that isn't shared. */
@@ -173,7 +173,7 @@ export function exceptTheirsHomeSql(db: Database, block: string, parent: string)
 
 /** Whether the workspace holds a node someone else shared: the one read of a workspace that shares nothing answers it. */
 function holdsTheirs(db: Database): boolean {
-  return readShared(db).theirs
+  return sharedKinds(db).theirs
 }
 
 /** The nodes someone else shared with this person, as their rooms say (`shared_rooms.theirs`). */

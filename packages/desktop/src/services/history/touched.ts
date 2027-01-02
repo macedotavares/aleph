@@ -1,4 +1,5 @@
 import type { Command } from './types.js'
+import { idNow } from './taken-out-step.js'
 
 // What a step touched, for the mark undo and redo leave on its rows
 // (docs/plans/u3b-rows-undo-views.md, item 3; design-system D44).
@@ -13,7 +14,12 @@ export interface Touched {
   placements: string[]
 }
 
-export function touchedBy(commands: readonly Command[]): Touched {
+/**
+ * What `commands` touched, once undone or redone, `dir`: a row a take-out renamed is marked under the id it stands under
+ * then, the state an undo or a redo the other way starts from (`idNow`).
+ */
+export function touchedBy(commands: readonly Command[], dir: 'undo' | 'redo' = 'redo'): Touched {
+  const after = dir === 'undo' ? 'redo' : 'undo'
   const blocks = new Set<string>()
   const placements = new Set<string>()
   for (const c of commands) {
@@ -21,7 +27,6 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'updateBlock':
       case 'sharedText':
       case 'createBlock':
-      case 'trashBlock':
       case 'addTag':
       case 'removeTag':
       case 'setBlockKind':
@@ -45,9 +50,12 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'putTagName':
         for (const id of c.blockIds) blocks.add(id)
         break
+      case 'trashBlock':
+        blocks.add(idNow(commands, c.blockId, after, 'blocks'))
+        break
       case 'restoreFromTrash':
         // And the rows and holders whose links it put back.
-        blocks.add(c.blockId)
+        blocks.add(idNow(commands, c.blockId, after, 'blocks'))
         for (const m of c.relinked?.mentions ?? []) blocks.add(m.blockId)
         for (const v of c.relinked?.values ?? []) blocks.add(v.holderId)
         break
@@ -58,7 +66,7 @@ export function touchedBy(commands: readonly Command[]): Touched {
         blocks.add(c.blockId)
         break
       case 'movePlacement':
-        placements.add(c.placementId)
+        placements.add(idNow(commands, c.placementId, after, 'places'))
         break
       case 'updatePropertyDefinition':
         blocks.add(c.id)
@@ -117,8 +125,8 @@ export function touchedBy(commands: readonly Command[]): Touched {
         }
         for (const row of c.receipt.placed) placements.add(row.placementId)
         for (const row of c.receipt.restored) {
-          blocks.add(row.blockId)
-          placements.add(row.placementId)
+          blocks.add(idNow(commands, row.blockId, after, 'blocks'))
+          placements.add(idNow(commands, row.placementId, after, 'places'))
         }
         break
       case 'promoteAdhocKey':

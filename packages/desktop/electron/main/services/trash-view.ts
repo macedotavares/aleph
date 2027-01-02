@@ -16,12 +16,14 @@
 // rename shows at the next read.
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type ListWindow, type ReferenceEntry, type TrashEntry, type TrashFrom, present } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type ListWindow, type ReferenceEntry, type TrashEntry, type TrashFrom, now as clockNow, present } from '@aleph/shared'
 import { readValueFrom } from '@aleph/org'
 import { compactUnwritten } from '../org-sync/compact.js'
 import { trashEntries, trashShown } from '../org-sync/trash-render.js'
 import { BLOCK_COLUMNS, PLACEMENT_COLUMNS, toBlock, toPlacement, type BlockRow, type Ctx, type PlacementRow } from './context.js'
+import { isTakenOut, markTakenOut, theirsNodes } from '../db/shared-rows.js'
 import { statement } from '../db/statements.js'
+import { theirsTrash } from './theirs-trash.js'
 import { liveAmong } from './library-filing.js'
 import { FIELD_HOLDERS_SQL, ownBelow } from './node-places.js'
 import { completeRows } from './complete-rows.js'
@@ -199,6 +201,7 @@ export function deleteForGood(ctx: Ctx, ids: readonly string[]): void {
   const { db } = ctx
   const trashed = ids.filter(id => statement(db, 'SELECT 1 FROM trash WHERE block_id = ?', { pluck: true }).get(id) !== undefined)
   if (trashed.length === 0) return
+  markDeleted(ctx, trashed)
   const owned = [...ownedBy(db, trashed)]
   const gone = new Set(owned)
   const copiesOf = db.prepare('SELECT id FROM blocks WHERE template_source_id = ?').pluck()
@@ -215,6 +218,24 @@ export function deleteForGood(ctx: Ctx, ids: readonly string[]): void {
   })()
   settleTrashHeld(db)
   ctx.requestOrgSync()
+}
+
+/**
+ * A row that went to the Trash from a node someone else shared, marked as it is deleted for good: each of the person's
+ * computers made its own Trash entry from the node's document (backlog #2287), so the mark is what takes the entry from
+ * the others (`dropTakenOut`, `../sharing/endings.ts`). Written before the delete: after a stop between the two, the
+ * next settle deletes the row.
+ */
+function markDeleted({ db }: Ctx, ids: readonly string[]): void {
+  const from = theirsTrash(db, theirsNodes(db))
+  if (from.size === 0) return
+  const root = statement(db, 'SELECT 1 FROM trash WHERE block_id = ? AND root_id IS NULL')
+  db.transaction(() => {
+    for (const id of ids) {
+      const node = from.get(id)
+      if (node !== undefined && root.get(id) !== undefined && !isTakenOut(db, node, id)) markTakenOut(db, node, id, clockNow())
+    }
+  })()
 }
 
 /** Everything in the trash, for good. */

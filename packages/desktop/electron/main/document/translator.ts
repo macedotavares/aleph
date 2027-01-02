@@ -24,6 +24,7 @@ import { SETTINGS, type BlockRecord, type DocumentReader, type SettingsRow, type
 import type { BucketStore, Projection } from './store.js'
 import type { DocumentChanges } from './triggers.js'
 import { KeptLists, type KeptList } from './kept-lists.js'
+import type { Shares } from '../db/shared-rows.js'
 import { listOf, movedEntry, setList, stretchOf, withWaiting, type Stretch } from './list-set.js'
 
 /**
@@ -497,18 +498,18 @@ export interface SeedPlan {
   /** The buckets that hold anything, in order. */
   buckets: number[]
   /**
-   * Whether the workspace shared a node when the plan was made: the seed's
+   * What the workspace shared when the plan was made: the seed's
    * every bucket reads with this answer, so a seed of thousands of buckets
    * asks once. A block that joins a shared node or leaves one meanwhile is
    * named by the triggers (`shared_blocks`, `./triggers.ts`), and the drain
    * that follows the seed reads it again with a fresh answer.
    */
-  sharing: boolean
+  sharing: Shares
 }
 
 export function seedPlan(db: Database, reader: DocumentReader, n: number): SeedPlan {
   reader.begin()
-  const plan: SeedPlan = { blocks: new Map(), lists: new Map(), settings: new Map(), buckets: [], sharing: reader.sharesANode() }
+  const plan: SeedPlan = { blocks: new Map(), lists: new Map(), settings: new Map(), buckets: [], sharing: reader.shares() }
   const add = <T>(into: Map<number, T[]>, id: string, item: T) => {
     const b = bucketOf(id, n)
     let list = into.get(b)
