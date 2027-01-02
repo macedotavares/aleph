@@ -64,18 +64,49 @@ export async function claim(client: PublishClient, identity: DeviceKeyHolder, na
   return answer.ok ? answer : { ok: false, reason: answer.code, domain }
 }
 
-/** The domains this computer has used, read from `instances.json` in the identity's folder `dir`: none when the file is missing or isn't one. */
-export function readDomains(dir: string): string[] {
-  const json = readJson(dir, INSTANCES_FILE)
-  if (typeof json !== 'object' || json === null) return []
-  const { v, domains } = json as { v?: unknown; domains?: unknown }
-  if (v !== 1 || !Array.isArray(domains)) return []
-  return [...new Set(domains.filter((domain): domain is string => typeof domain === 'string' && DOMAIN.test(domain)))]
+/** An instance this computer knows its person to look after. */
+interface OperatedBy {
+  domain: string
+  person: PublicKeyHex
 }
 
-/** Adds `domain` to `instances.json` once a handle is held there (4.7). A domain listed already is left as it is. */
+const isDomain = (domain: unknown): domain is string => typeof domain === 'string' && DOMAIN.test(domain)
+
+function isOperated(one: unknown): one is OperatedBy {
+  const { domain, person } = (typeof one === 'object' && one !== null ? one : {}) as Partial<OperatedBy>
+  return isDomain(domain) && typeof person === 'string'
+}
+
+/** What `instances.json` in the identity's folder `dir` holds: nothing when the file is missing or isn't one. */
+function readInstances(dir: string): { domains: string[]; operated: OperatedBy[] } {
+  const json = readJson(dir, INSTANCES_FILE)
+  const { v, domains, operated } = (typeof json === 'object' && json !== null ? json : {}) as { v?: unknown; domains?: unknown; operated?: unknown }
+  if (v !== 1 || !Array.isArray(domains)) return { domains: [], operated: [] }
+  return {
+    domains: [...new Set(domains.filter(isDomain))],
+    operated: (Array.isArray(operated) ? operated : []).filter(isOperated),
+  }
+}
+
+/** The domains this computer has used. */
+export const readDomains = (dir: string): string[] => readInstances(dir).domains
+
+/** Adds `domain` to `instances.json` once a handle is held there (4.7), or the instance is the person's own. A domain listed already is left as it is. */
 export function addDomain(dir: string, domain: string): void {
-  const domains = readDomains(dir)
+  const { domains, operated } = readInstances(dir)
   if (domains.includes(domain)) return
-  writeJson(dir, INSTANCES_FILE, { v: 1, domains: [...domains, domain] })
+  writeJson(dir, INSTANCES_FILE, { v: 1, domains: [...domains, domain], operated })
+}
+
+/** The instances `person` looks after, as this computer last learnt. */
+export const readOperated = (dir: string, person: PublicKeyHex): string[] =>
+  readInstances(dir)
+    .operated.filter((one) => one.person === person)
+    .map((one) => one.domain)
+
+/** Notes that `person` looks after the instance of `domain`, or with null that nobody on this computer does. */
+export function setOperated(dir: string, domain: string, person: PublicKeyHex | null): void {
+  const { domains, operated } = readInstances(dir)
+  const others = operated.filter((one) => one.domain !== domain)
+  writeJson(dir, INSTANCES_FILE, { v: 1, domains, operated: person === null ? others : [...others, { domain, person }] })
 }

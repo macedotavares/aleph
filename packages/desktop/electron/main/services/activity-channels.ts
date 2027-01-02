@@ -159,6 +159,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   add_tag_to_blocks: about(x => ({ tag: x['tag'], blocks: x['blockIds'] })),
   put_tag_back_on_blocks: about(x => ({ tag: x['tag'], blocks: Array.isArray(x['items']) ? x['items'].map(i => field(i, 'blockId')) : [] })),
   replace_tag: about(x => ({ tag: x['old'], to: x['next'] })),
+  rebind_values_bare: about(x => ({ values: Array.isArray(x['items']) ? x['items'].map(i => field(i, 'valueId')) : [] })),
   clear_template_marks: RECEIPT,
   restore_template_marks: RECEIPT,
   unbind_typed_field_row: { target: x => ({ block: str(field(x['bound'], 'placeholderId')) }) },

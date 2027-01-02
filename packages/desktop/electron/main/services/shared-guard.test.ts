@@ -363,6 +363,7 @@ const EXEMPT: Record<string, string> = {
   delete_tag: 'a tag, across the workspace',
   put_tag_back_on_blocks: 'the undo of delete_tag, which took the tag’s name off the row (./shared-tag-setup.test.ts)',
   replace_tag: 'a tag, across the workspace',
+  rebind_values_bare: 'the undo and redo of replace_tag, which moved a value on the row bare (../sharing/local-tag-effects.test.ts)',
   set_tag_color: 'a tag’s setting',
   set_clippings_tag: 'a tag’s setting',
   set_own_tag_role: 'a tag’s setting',

@@ -293,3 +293,31 @@ describe("a tag's name on rows of shared nodes, as a replace moved it", () => {
     ])
   })
 })
+
+describe('values on rows of shared nodes, as a replace moved them bare', () => {
+  it('the undo points them at their old nodes in one call and the redo at the new in one, never through rebindPropertyValueRef', async () => {
+    const values = [
+      { valueId: 'v1', oldRefBlockId: 'album', oldLabel: '', newRefBlockId: 'disco', newLabel: 'disco' },
+      { valueId: 'v2', oldRefBlockId: 'album', oldLabel: 'LP', newRefBlockId: 'disco', newLabel: 'disco' },
+    ]
+    historyStore.run({ kind: 'rebindValuesBare', values })
+    await historyStore.undo()
+    await historyStore.redo()
+    expect(calls.map((c) => [c.method, ...c.args])).toEqual([
+      [
+        'rebindValuesBare',
+        [
+          { valueId: 'v1', refBlockId: 'album', label: '' },
+          { valueId: 'v2', refBlockId: 'album', label: 'LP' },
+        ],
+      ],
+      [
+        'rebindValuesBare',
+        [
+          { valueId: 'v1', refBlockId: 'disco', label: 'disco' },
+          { valueId: 'v2', refBlockId: 'disco', label: 'disco' },
+        ],
+      ],
+    ])
+  })
+})

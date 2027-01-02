@@ -113,6 +113,7 @@ export function fakeSharing(view: IdentityView = READY_VIEW) {
         changed: [],
         left: 0,
         progress: null,
+        operates: [],
       }),
     onPublishedChanged: () => () => {},
     onSharingChanged: (callback: (state: SharingState) => void) => {

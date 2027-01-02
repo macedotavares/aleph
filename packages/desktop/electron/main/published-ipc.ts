@@ -9,7 +9,7 @@
 // answers `on: false` and every other channel `off`, and nothing else is made.
 
 import { join } from 'node:path'
-import { DEFAULT_INSTANCE, now, type PublishedView, type PublishingResult, type ResignChoice } from '@aleph/shared'
+import { DEFAULT_INSTANCE, now, type OperatorOrder, type PublishedView, type PublishingResult, type ResignChoice } from '@aleph/shared'
 import { identityOn } from './identity/gate.js'
 import type { IdentityService } from './identity/service.js'
 import { asWindow, onChangeSet } from './ipc/graph-changed.js'
@@ -40,7 +40,7 @@ export interface PublishedStart {
 
 const OFF: PublishingResult<never> = { ok: false, reason: 'off' }
 const FAILED: PublishingResult<never> = { ok: false, reason: 'internal' }
-const OFF_VIEW: PublishedView = { on: false, defaultInstance: DEFAULT_INSTANCE, accounts: [], name: null, changed: [], left: 0, progress: null }
+const OFF_VIEW: PublishedView = { on: false, defaultInstance: DEFAULT_INSTANCE, accounts: [], name: null, changed: [], left: 0, progress: null, operates: [] }
 
 interface Running {
   service: Promise<PublishedService | null>
@@ -86,6 +86,8 @@ function register(): void {
   route<PublishedView>('published:state', { off: OFF_VIEW, failed: OFF_VIEW }, (s) => s.state())
   call('published:look', (s, { args }) => s.look(String(args[0])))
   call('published:claim', (s, { args }) => s.claim(String(args[0]), String(args[1])))
+  call('published:operator-claim', (s, { args }) => s.claimInstance(String(args[0]), String(args[1])))
+  call('published:operator-order', (s, { args }) => s.order(String(args[0]), args[1] as OperatorOrder))
   call('published:plan', (s, { args }) => s.plan(String(args[0])))
   call('published:send', (s, { args, window }) => s.send(String(args[0]), window))
   call('published:unpublish-plan', (s, { args }) => s.unpublishPlan(String(args[0])))

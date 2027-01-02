@@ -146,7 +146,7 @@ describe('Network', () => {
       within(group(name) ?? document.body)
         .getAllByTestId('row')
         .map((row) => row.textContent)
-    expect(rows('With me')).toEqual(['Garden Bea Sousa · can edit', 'Trip plan Bea Sousa · can edit'])
+    expect(rows('With me')).toEqual(['Garden Bea Sousa', 'Trip plan Bea Sousa'])
     // Nobody else is in Reading list, so no line says who has it.
     expect(rows('By me')).toEqual(['Reading list Share…'])
   })
@@ -218,7 +218,7 @@ describe('Network', () => {
       within(group('With me') ?? document.body)
         .getAllByTestId('row')
         .map((row) => row.textContent),
-    ).toEqual(['Garden Bea Sousa · can edit · Not in your outline', 'Trip plan Bea Sousa · can edit'])
+    ).toEqual(['Garden Bea Sousa · Not in your outline', 'Trip plan Bea Sousa'])
   })
 
   it('heads every group with the app’s group label, and folds none with a control of its own', () => {

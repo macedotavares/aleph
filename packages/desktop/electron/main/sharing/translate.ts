@@ -34,7 +34,8 @@ import type { Ctx } from '../services/context.js'
 import { anyPrivate, settleArrived } from '../services/private-places.js'
 import { asSharing } from '../services/shared-guard.js'
 import { settleMarks } from '../services/taken-out.js'
-import { nextTask, recordWritten, type ProjectionHost } from './projection.js'
+import { runSteps } from '../services/write-line.js'
+import { labelInner, nextTask, recordWritten, type ProjectionHost } from './projection.js'
 import type { RowRecord, SharedDocument } from './shared-document.js'
 import { fileLines, keepRefused, refusedOf, refuses, type Refused } from './refused.js'
 import { SharedLists, type ListsWrote } from './shared-lists.js'
@@ -333,8 +334,18 @@ export class Rows {
       document.setMeta(TAKING, JSON.stringify({ lists: [...names.lists], inserted: [...names.inserted] }))
     })
     const before = document.version()
-    const wrote = this.writeIndex(this.host.ctx(), names)
-    if (wrote.texts.length > 0) recordWritten(document, wrote.texts, false)
+    const ctx = this.host.ctx()
+    const wrote = this.writeIndex(ctx, names)
+    // A row the take made before a row it links to, of the same update, reads that row's name once all are in (#2459).
+    const texts = new Map(wrote.texts)
+    asSharing(ctx.db, () => {
+      this.host.passing(() => {
+        ctx.db.transaction(() => {
+          runSteps(labelInner(ctx, document, texts))
+        })()
+      })
+    })
+    if (texts.size > 0) recordWritten(document, texts, false)
     if (wrote.shown.length > 0) this.host.texts(wrote.shown)
     // A row that left the node goes from the document with the rows under it, as this computer's own operation.
     if (this.host.writes()) {

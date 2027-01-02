@@ -123,6 +123,30 @@ export function labelsOf(db: Database): LabelOf {
   }
 }
 
+/** How a mention reads in a row's text when the index held no block of its id as the row was written. */
+const UNHELD_MENTION = `][${PRIVATE_NODE_LABEL}]]`
+
+/**
+ * The mentions of the node's own rows in the rows just `made`, labelled now that every row is in the index (#2459): a
+ * join, and the take of an update that makes rows, write the rows in order, so a row linking to one under it was
+ * written while that one wasn't there, and read "private node". The caller runs it with the guard lifted, in the
+ * write that made the rows. Only a row whose text holds that label is read from the document again, and written where it reads
+ * otherwise now, at the time its record says it was last edited, as it was made: a join whose rows link to nothing
+ * inside the node pays a scan of each text, and a mention of a node the index doesn't hold reads as it did. `made`
+ * takes each text the index holds now. A pause after each row written, as the rows' own steps give one.
+ */
+export function* labelInner(ctx: Ctx, document: SharedDocument, made: Map<string, string>): Generator<number, void, void> {
+  const labelOf = labelsOf(ctx.db)
+  for (const [id, text] of made) {
+    if (!text.includes(UNHELD_MENTION)) continue
+    const now = document.rowContent(id, labelOf)
+    if (now === null || now === text) continue
+    const updated = document.facts(id)?.updated ?? 0
+    made.set(id, updateBlock(ctx, id, now, null, { labels: 'keep', ...(updated === 0 ? {} : { at: updated }) }).content)
+    yield made.size
+  }
+}
+
 export interface ProjectionHost {
   /** The open workspace's context: the index it names may change at a reload. */
   ctx: () => Ctx

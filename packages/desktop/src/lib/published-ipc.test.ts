@@ -25,7 +25,7 @@ describe('the publishing wrappers', () => {
     const names = Object.keys(wrappers)
       .filter((name) => name !== 'publishingOfferedHere')
       .sort()
-    expect(names).toHaveLength(14)
+    expect(names).toHaveLength(16)
     for (const name of names) {
       const wrapper = wrappers[name as keyof typeof wrappers] as (...args: unknown[]) => unknown
       const args = Array.from({ length: wrapper.length }, (_, i) => `argument ${i}`)

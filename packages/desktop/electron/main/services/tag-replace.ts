@@ -26,7 +26,7 @@
 //    as ad-hoc keys, and the boxes reconcile.
 
 import type { Statement } from 'better-sqlite3'
-import { contentKind, formatOrgLink, type ClearedTemplateMark, type ReplacedTag, present, now as clockNow } from '@aleph/shared'
+import { contentKind, formatOrgLink, type BareValueRef, type ClearedTemplateMark, type ReplacedTag, present, now as clockNow } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 import { rewriteFilterField } from './query-rewrite.js'
 import { addTag, deleteTag } from './tag-edits.js'
@@ -66,12 +66,12 @@ export function replaceTag(ctx: Ctx, old: string, next: string): ReplacedTag {
     const queries = rewriteSearchNodes(ctx, old, next)
     const lineage = rewriteLineage(ctx, { old, oldId, next, nextId })
     const links = rewriteTextLinks(ctx, { oldId, next, nextId })
-    const values = rebindValueRefs(ctx, { oldId, next, nextId })
+    const { values, valuesNamed } = rebindValueRefs(ctx, { oldId, next, nextId })
     const { clippingsTag, ownRole, childTags } = moveMarks(ctx, oldId, nextId)
 
     // 7. The old tag goes.
     const deleted = deleteTag(ctx, old)
-    out = { old, next, added, named, copiesTrashed, marksCleared, queries, lineage, links, values, clippingsTag, ownRole, childTags, deleted }
+    out = { old, next, added, named, copiesTrashed, marksCleared, queries, lineage, links, values, valuesNamed, clippingsTag, ownRole, childTags, deleted }
   })()
   ctx.requestOrgSync()
   return present(out)
@@ -187,30 +187,60 @@ function rewriteTextLinks(ctx: Ctx, tags: TagPair): ReplacedTag['links'] {
 /**
  * 5. Links in values. A value on a row of a shared node (only an edit in
  * another editor makes one) follows `next` bare, in this person's index and
- * files alone, as the row's tag does (backlog #2428), and is no part of the
- * receipt: it changes nothing the node's document holds.
+ * files alone, as the row's tag does (backlog #2428): it changes nothing the
+ * node's document holds. The receipt names it apart, in `valuesNamed`, so the
+ * undo and redo move it bare too (`rebindValuesBare`, backlog #2441).
  */
-function rebindValueRefs(ctx: Ctx, tags: TagPair): ReplacedTag['values'] {
+function rebindValueRefs(ctx: Ctx, tags: TagPair): Pick<ReplacedTag, 'values' | 'valuesNamed'> {
   const { db } = ctx
   const { oldId, next, nextId } = tags
   const values: ReplacedTag['values'] = []
+  const valuesNamed: ReplacedTag['valuesNamed'] = []
   const refs = db
     .prepare(
       'SELECT v.id, v.value, f.block_id AS blockId FROM block_property_values v JOIN block_properties f ON f.id = v.property_id WHERE v.ref_block_id = ?',
     )
     .all(oldId) as Array<{ id: string; value: string; blockId: string }>
   const own = new Set(withoutShared(db, [...new Set(refs.map((v) => v.blockId))]))
+  for (const v of refs) {
+    const moved = { valueId: v.id, oldLabel: v.value, oldRefBlockId: oldId, newRefBlockId: nextId, newLabel: next }
+    if (own.has(v.blockId)) {
+      rebindPropertyValueRef(ctx, v.id, nextId, next)
+      values.push(moved)
+    } else valuesNamed.push(moved)
+  }
+  rebindBare(
+    ctx,
+    valuesNamed.map((v) => ({ valueId: v.valueId, refBlockId: v.newRefBlockId, label: v.newLabel })),
+  )
+  return { values, valuesNamed }
+}
+
+/**
+ * Values on rows of shared nodes pointed at other nodes under other labels,
+ * in this person's index and files alone, with no guard and none of a
+ * rebind's effects: the undo and redo of a replace that moved them so
+ * (backlog #2441). A value on a row of the person's own is left as it is,
+ * since only `rebindPropertyValueRef` moves one of those.
+ */
+export function rebindValuesBare(ctx: Ctx, items: readonly BareValueRef[]): void {
+  ctx.db.transaction(() => {
+    rebindBare(ctx, items)
+  })()
+  ctx.requestOrgSync()
+}
+
+function rebindBare(ctx: Ctx, items: readonly BareValueRef[]): void {
+  if (items.length === 0) return
+  const { db } = ctx
+  const holder = db.prepare('SELECT f.block_id FROM block_property_values v JOIN block_properties f ON f.id = v.property_id WHERE v.id = ?').pluck()
   const bare = db.prepare('UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?')
   const at = clockNow()
-  for (const v of refs) {
-    if (!own.has(v.blockId)) {
-      bare.run(nextId, next, at, v.id)
-      continue
-    }
-    rebindPropertyValueRef(ctx, v.id, nextId, next)
-    values.push({ valueId: v.id, oldLabel: v.value, oldRefBlockId: oldId, newRefBlockId: nextId, newLabel: next })
+  for (const { valueId, refBlockId, label } of items) {
+    const blockId = holder.get(valueId) as string | undefined
+    if (blockId === undefined || withoutShared(db, [blockId]).length > 0) continue
+    bare.run(refBlockId, label, at, valueId)
   }
-  return values
 }
 
 /** 6. Marks: the clippings tag, the own role and the default tag for children. */

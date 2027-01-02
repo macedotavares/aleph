@@ -516,6 +516,12 @@
         "regular"
       ]
     },
+    "server": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
     "settings": {
       "20": [
         "regular"

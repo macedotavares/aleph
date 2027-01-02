@@ -30,6 +30,7 @@ import {
   type RelabelReceipt,
   type ReplacedTag,
   type TagBackItem,
+  type BareValueRef,
 } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ana, anaDesktop, bea, beaLaptop } from '../../../../relay/src/test-support/parties.js'
@@ -48,7 +49,7 @@ import { ensureTagContainer, getOrCreateTagBlock } from '../services/tag-blocks.
 import { setTagChildTag } from '../services/tag-children.js'
 import { setTagColor } from '../services/tag-colors.js'
 import { addTag, deleteTag, putTagBackOnBlocks, removeTag, removeTagFromBlocks, renameTag } from '../services/tag-edits.js'
-import { replaceTag } from '../services/tag-replace.js'
+import { rebindValuesBare, replaceTag } from '../services/tag-replace.js'
 import { setTagExtends } from '../services/tag-extends.js'
 import { fieldRowId } from '../services/tag-fields.js'
 import { addTagProperty } from '../services/tag-schema.js'
@@ -381,6 +382,9 @@ async function windowOf(one: Member): Promise<WindowHistory> {
     removeTagFromBlocks: (tag: string, blockIds: string[]) => removeTagFromBlocks(ctx, tag, blockIds),
     deleteTag: (tag: string) => deleteTag(ctx, tag),
     replaceTag: (old: string, next: string) => replaceTag(ctx, old, next),
+    rebindValuesBare: (items: BareValueRef[]) => {
+      rebindValuesBare(ctx, items)
+    },
     restoreBlock: (blockId: string) => restoreBlock(ctx, blockId),
     trashBlock: (blockId: string) => {
       trashBlock(ctx, blockId)
@@ -598,12 +602,62 @@ describe('a local tag on a row of a shared node comes off and goes back in her i
     // The undo puts the link back on the old tag in her index, and Ana's text takes the old id again (#2440).
     await win.undo()
     expect(b.text(PACK)).toBe(`Pack the maps for [[id:${camping}][camping]]`)
+    expect(b.db.prepare('SELECT ref_block_id FROM block_property_values WHERE id = ?').pluck().get('v-pack')).toBe(camping)
     await until('Ana’s index holds the old id', () => a.text(PACK) === seen)
     await documentsAgree(a, b)
     await win.redo()
     expect(b.text(PACK)).toBe(`Pack the maps for [[id:${errand}][errand]]`)
+    expect(b.db.prepare('SELECT ref_block_id FROM block_property_values WHERE id = ?').pluck().get('v-pack')).toBe(errand)
     await until('Ana’s index holds the new id again', () => a.text(PACK)?.includes(errand) === true)
     await documentsAgree(a, b)
+    expect(win.refused).toEqual([])
+  }, 60_000)
+
+  it('a replace’s undo puts a value it moved bare on the node’s row back on the old tag, and its redo moves it again (#2441)', async () => {
+    const { a, b, camping } = await pair()
+    // A value on the node's row that points at the tag, as an Emacs edit can make one, in her index alone.
+    const at = Date.now()
+    b.db
+      .prepare(
+        "INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES ('f-pack', ?, 'Kind', '', 'adhoc', NULL, ?, ?)",
+      )
+      .run(PACK, at, at)
+    b.db
+      .prepare(
+        "INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES ('v-pack', 'f-pack', 'camping', ?, 0, ?, ?)",
+      )
+      .run(camping, at, at)
+    const before = documentOf(a, TRIP)
+    const win = await windowOf(b)
+    // The value's target and the label it reads: a label stored empty follows its node's name (EA15b part 2).
+    const value = (): unknown =>
+      b.db
+        .prepare(
+          "SELECT v.ref_block_id AS ref, CASE WHEN v.value = '' THEN n.content ELSE v.value END AS label FROM block_property_values v LEFT JOIN blocks n ON n.id = v.ref_block_id WHERE v.id = ?",
+        )
+        .get('v-pack')
+
+    // The label as stored: empty once it follows the tag's name.
+    const stored = b.db.prepare('SELECT value FROM block_property_values WHERE id = ?').pluck().get('v-pack')
+    expect(value()).toEqual({ ref: camping, label: 'camping' })
+
+    const replaced = await win.recordReplaceTag('camping', 'errand')
+    const errand = present(liveTagIdOf(b.db, 'errand'))
+    expect(value()).toEqual({ ref: errand, label: 'errand' })
+    expect(replaced.values).toEqual([])
+    expect(replaced.valuesNamed).toEqual([{ valueId: 'v-pack', oldRefBlockId: camping, oldLabel: stored, newRefBlockId: errand, newLabel: 'errand' }])
+    for (let round = 0; round < 2; round++) {
+      await win.undo()
+      expect(value()).toEqual({ ref: camping, label: 'camping' })
+      expect(bothRows(b)).toEqual([['camping'], ['camping']])
+      await documentsAgree(a, b, before)
+      await win.redo()
+      expect(value()).toEqual({ ref: errand, label: 'errand' })
+      expect(bothRows(b)).toEqual([['errand'], ['errand']])
+      await documentsAgree(a, b, before)
+    }
+    expect(valuesOn(a, PACK)).toEqual([])
+    expect(tagsOf(a, PACK)).toEqual([])
     expect(win.refused).toEqual([])
   }, 60_000)
 })

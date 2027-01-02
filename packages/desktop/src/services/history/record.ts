@@ -295,6 +295,8 @@ export async function recordReplaceTag(old: string, next: string): Promise<Repla
       historyStore.run({ kind: 'updateBlock', blockId: t.blockId, before: t.before, after: t.after, beforeKind: t.kind, afterKind: t.kind })
     }
     for (const v of r.values) historyStore.run({ kind: 'rebindPropertyValueRef', ...v })
+    // The values on rows of shared nodes moved bare, and the undo and redo move them so (backlog #2441).
+    if (r.valuesNamed.length > 0) historyStore.run({ kind: 'rebindValuesBare', values: r.valuesNamed })
     if (r.clippingsTag !== null) historyStore.run({ kind: 'setClippingsTag', before: r.clippingsTag.before, after: r.clippingsTag.after })
     if (r.ownRole !== null) historyStore.run({ kind: 'setOwnTagRole', role: r.ownRole.role, before: r.ownRole.before, after: r.ownRole.after })
     for (const c of r.childTags) historyStore.run({ kind: 'setTagChildTag', tagId: c.tagId, before: c.before, after: c.after })

@@ -15,7 +15,7 @@ afterEach(() => {
 })
 
 const N1_WORDS = 'It can no longer publish or share as you, and what it signs is refused. To bring it back later, approve it again.'
-const VIEW: PublishedView = { on: true, defaultInstance: 'instance.test', accounts: [], name: 'Ana Lima', changed: [], left: 0, progress: null }
+const VIEW: PublishedView = { on: true, defaultInstance: 'instance.test', accounts: [], name: 'Ana Lima', changed: [], left: 0, progress: null, operates: [] }
 const PLAN: ResignPlan = {
   device: BEA_LAPTOP.device,
   signed: 25,
