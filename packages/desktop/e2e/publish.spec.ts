@@ -363,6 +363,46 @@ test.describe('a node everyone can view', () => {
     }
   })
 
+  test('12. the window’s one button is what opens a node to everyone: Escape and a press outside leave it alone, and with the instance away the choice waits for a second press (#2172)', async () => {
+    const ws = await launchWith(READING_LIST, { env: envFor(instance) })
+    const { page } = ws
+    const untouched = async () => {
+      expect(await standing(page)).toBe('none')
+      expect(workspaceText(ws.dir)).not.toContain(':PUBLISHED:')
+    }
+    try {
+      await flowToEveryone(ws, instance)
+      await page.keyboard.press('Escape')
+      await expect(dialogOf(page)).toHaveCount(0)
+      await untouched()
+      await openShare(page)
+      await expect(everyoneOf(page)).toHaveValue('no-one')
+      await chooseEveryone(page)
+      await page.mouse.click(4, 4)
+      await expect(dialogOf(page)).toHaveCount(0)
+      await untouched()
+      expect(await pageStatus(instance, LIST)).toBe(404)
+
+      await openShare(page)
+      await chooseEveryone(page)
+      await instance.halt()
+      await buttonOf(page, 'Share').click()
+      await expect(refusalOf(page)).toHaveText(`Can’t reach ${instance.domain}. Check your connection, then try again. Nothing was released.`, {
+        timeout: WITHIN,
+      })
+      await expect(everyoneOf(page)).toHaveValue('everyone')
+      await untouched()
+
+      await instance.restart({ registration: 'open' })
+      await buttonOf(page, 'Share').click()
+      await expect(dialogOf(page)).toHaveCount(0, { timeout: WITHIN })
+      await expect.poll(() => standing(page), { timeout: WITHIN }).toBe('in-step')
+      expect(await pageStatus(instance, LIST)).toBe(200)
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('8. after a relaunch everyone can view the node, and it is changed as it was', async () => {
     const ws = await launchWith(READING_LIST, { env: envFor(instance) })
     try {
