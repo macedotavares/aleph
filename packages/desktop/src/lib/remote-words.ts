@@ -2,12 +2,12 @@
 // 4.8), passed through the UX copy guide (docs/voice-and-words.md): the mark's
 // tooltip, the line under a row for each state, the lines under a node's rows,
 // the toolbar and the menu, the toasts of Check for changes and of a paste
-// that failed, and Settings › Previews. The components draw them. Numbers come
-// from `remote-limits.ts`, so a changed limit changes its words; a day is
+// that failed, and Settings › Previews. The components draw them. A day is
 // named as the Calendar names it, and an instance's domain and an author's
-// name come from the answer.
+// name come from the answer. The lines for a state and for rows left out are
+// `@aleph/shared`'s (`remote-state-words.ts`), which the main process says too.
 
-import { DEPTH_MOST, NODE_BLOCKS_MOST, TREE_READ_MOST, type RemoteFailure, type RemoteHead, type RemoteResolved, type RemoteState } from '@aleph/shared'
+import { REMOTE_OVER, REMOTE_STATE_LINES, type RemoteFailure, type RemoteHead, type RemoteResolved, type RemoteStateFacts } from '@aleph/shared'
 import { dayName } from './device-line.js'
 import { keyInFours } from './identity-words.js'
 import { identityLine } from './published-words.js'
@@ -48,19 +48,8 @@ export function readAgo(readAt: number, now: number): string {
   return `Read on ${dayName(new Date(readAt), new Date(now))}.`
 }
 
-/** What a head's words are made of. */
-interface Facts {
-  /** The instance asked, at the start of a sentence or inside one, as written. */
-  where: string
-  /** The author's name, their handle when the card has none, and "Its author" when neither is kept. */
-  Who: string
-  who: string
-  /** The day of an unpublishing, a takedown or a leaving, with " on " before it, or nothing. */
-  on: string
-  /** When the copy shown was read, or null with no copy. */
-  readAt: number | null
-  now: number
-}
+/** What a head's words are made of: the ones its state's line takes, and the author's name inside a sentence. */
+type Facts = RemoteStateFacts & { who: string }
 
 function factsOf(head: RemoteHead, now: number): Facts {
   const author = head.author
@@ -71,35 +60,12 @@ function factsOf(head: RemoteHead, now: number): Facts {
     Who: named ?? 'Its author',
     who: named ?? 'its author',
     on: Number.isNaN(day) ? '' : ` on ${dayName(new Date(day), new Date(now))}`,
-    readAt: head.row === null ? null : head.readAt,
-    now,
+    read: head.row === null || head.readAt === null ? null : when(head.readAt, now),
   }
 }
 
-/** The line under a row for each state, or null for a state that draws the node as it is (or the web link it was). */
-const STATE_LINES: Record<RemoteState, (facts: Facts) => string | null> = {
-  reading: () => null,
-  shown: () => null,
-  'not-allowed': () => null,
-  unreachable: ({ where, readAt, now }) =>
-    readAt === null
-      ? `${where} didn’t answer, so this node can’t be read yet. Aleph tries again when you come back to this page.`
-      : `${where} didn’t answer. This is the copy read ${when(readAt, now)}.`,
-  unpublished: ({ Who, on }) => `${Who} unpublished this node${on}.`,
-  withheld: ({ where }) => `${where} holds this node back, because the computer that signed it was removed from its author’s devices.`,
-  'taken-down': ({ where, on }) => `The people who run ${where} took this node down${on}.`,
-  left: ({ Who, where, on }) => `${Who} left ${where}${on}.`,
-  unchecked: () => 'This node’s signature doesn’t match its author’s key, so Aleph doesn’t show it.',
-  removed: () => 'The computer that signed this node was removed from its author’s devices, so Aleph doesn’t show it.',
-  newer: () => 'This node is written in a newer form than this Aleph reads. Update Aleph to read it.',
-  missing: ({ where }) => `${where} has no node at this address.`,
-  'not-instance': ({ where }) => `${where} didn’t answer as an Aleph instance.`,
-  'too-large': () => 'This node is too large for Aleph to show. Open the link to read it.',
-  'too-many-signers': () => 'This node’s author signs with more computers than Aleph checks, so Aleph doesn’t show it.',
-}
-
 /** The line under a row that is the node, or null when its state draws the node. */
-export const stateLine = (head: RemoteHead, now: number): string | null => STATE_LINES[head.state](factsOf(head, now))
+export const stateLine = (head: RemoteHead, now: number): string | null => REMOTE_STATE_LINES[head.state](factsOf(head, now))
 
 /** The mark's tooltip: who wrote the node and when it was read, where it moved from, or while reading, where from. */
 export function markTip(head: RemoteHead, now: number): string {
@@ -117,14 +83,7 @@ export function markTip(head: RemoteHead, now: number): string {
 }
 
 /** The lines under a node's rows, each sending the reader to the public page for the rest. */
-export const OVER = {
-  /** The instance's answer was cut at the most one read takes. */
-  answer: `Aleph reads ${digits(TREE_READ_MOST)} nodes at a time. Open the link for the rest.`,
-  /** The reader's Aleph stopped keeping this node's rows. */
-  kept: `Aleph keeps ${digits(NODE_BLOCKS_MOST)} nodes of one published node. Open the link for the rest.`,
-  /** The rows went deeper than Aleph draws. */
-  depth: `Aleph shows ${digits(DEPTH_MOST)} levels of a published node. Open the link for the rest.`,
-}
+export const OVER = REMOTE_OVER
 
 /** The hover of a row's text or note that was cut at `most` characters. */
 export const cutHint = (most: number): string => `Aleph shows the first ${digits(most)} characters. Open the link for the rest.`
