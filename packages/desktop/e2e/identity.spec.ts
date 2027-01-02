@@ -120,10 +120,10 @@ const removeHolderBody = (name: string): string =>
 const otherRow = (ws: Workspace): Locator => devicesOf(ws.page).filter({ hasNotText: 'This computer' })
 
 /**
- * Waits until the first computer knows that both computers hold the key: each
- * has written its holder statement in the folder, and the first has read the
- * second's, which ends its "on this computer alone" note. Remove's dialog says
- * what it can't do only from then on.
+ * Waits until both computers have written their holder statements in the
+ * folder, and the first computer's "on this computer alone" note is gone. The
+ * first counts the second from its approval, which carries the key, so the
+ * note is gone by then.
  */
 async function bothHeld(ws: Workspace): Promise<void> {
   await expect.poll(() => holderFiles(ws), { timeout: WITHIN_A_TICK }).toBe(2)
@@ -693,6 +693,11 @@ test.describe('settings identity', () => {
       await expect(dialogOf(removed)).toHaveCount(0)
       await expect(removed.locator('.toast')).toContainText('Forgot your key on this computer')
       expect(existsSync(keyFile), 'the key file is gone').toBe(false)
+      await expect(
+        removed.getByText(
+          'This computer was removed from your devices. It can no longer publish or share as you. To bring it back, ask again and approve it from another of your computers.',
+        ),
+      ).toBeVisible()
       await expect(removed.getByRole('button', { name: 'Ask again', exact: true })).toBeVisible()
       await expect(removed.getByText(REMOVED_WITH_KEY)).toHaveCount(0)
       await expect(removed.getByRole('button', { name: 'Forget my key here…', exact: true })).toHaveCount(0)

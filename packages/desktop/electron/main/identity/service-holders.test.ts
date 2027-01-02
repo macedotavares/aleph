@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { checkSigned, makeRemoval, sealPersonKey, wordsOf } from '@aleph/identity'
+import { checkSigned, makeDeviceStatement, makeRemoval, sealPersonKey, wordsOf } from '@aleph/identity'
 import { holderOf, recordOf } from './documents'
 import { closeScans, keptScans } from './folder-scan'
 import { openSealed, readKnown, readState, UNREADABLE, writeKnown, writeSealed } from './store'
@@ -318,6 +318,41 @@ describe('the key a new computer is handed', () => {
     now += 60_000
     expect(await b.service.remove(desktopKey)).toEqual({ ok: true })
     expect(viewIn(await b.service.state(), 'ready').devices.find((row) => row.device === desktopKey)?.removedAt).not.toBeNull()
+  }, 30_000)
+
+  it('A counts B from the approval on, before B has taken it, and no longer once the window has passed', async () => {
+    const { a, b, device } = await approvedNotTaken()
+    const view = viewIn(await a.service.state(), 'ready')
+    expect(readState(b.dir)).toBeNull()
+    expect(view.holders).toBe(2)
+    expect(view.devices.find((row) => row.device === device)).toMatchObject({ holdsKey: true })
+    // A's tick deletes the approval past its window: B never took the key.
+    now += 46 * 60_000
+    const later = viewIn(await a.service.state(), 'ready')
+    expect(later.holders).toBe(1)
+    expect(later.devices.find((row) => row.device === device)).toMatchObject({ holdsKey: false })
+  }, 30_000)
+
+  it('A counts B no longer once it removes it before B took the approval', async () => {
+    const { ws, a, device } = await approvedNotTaken()
+    expect(viewIn(await a.service.state(), 'ready').holders).toBe(2)
+    now += 60_000
+    expect(await a.service.remove(device)).toEqual({ ok: true })
+    // The view alone, with no tick: the approval is still in the folder, and the removal is what counts.
+    const view = viewIn(await a.service.view(), 'ready')
+    expect(existsSync(approvalFile(ws, device))).toBe(true)
+    expect(view.holders).toBe(1)
+    expect(view.devices.find((row) => row.device === device)).toMatchObject({ holdsKey: false })
+  }, 30_000)
+
+  it('an approval of B by another person, put in the folder, counts for nothing', async () => {
+    const { ws, a, device } = await approvedNotTaken()
+    const statement = makeDeviceStatement(OTHER_PERSON, device, T0)
+    replaceApproval(ws, device, { ...readApproval(ws, device), statement, key: sealPersonKey(OTHER_PERSON, device) })
+    // The view alone: a tick would write A's own approval over it.
+    const view = viewIn(await a.service.view(), 'ready')
+    expect(view.holders).toBe(1)
+    expect(view.devices.find((row) => row.device === device)).toMatchObject({ holdsKey: false })
   }, 30_000)
 
   it('the folder holds the sealed key until B takes it, and A’s next tick leaves it gone', async () => {

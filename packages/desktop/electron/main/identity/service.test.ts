@@ -369,12 +369,14 @@ describe('the holders of the key', () => {
     const b = computer('Ana’s laptop')
     await setUp(a)
     await approveNew(a, b)
-    // The tablet is approved and hasn't taken its approval yet, so no holder statement of its own is in the folder.
+    // The tablet is approved and never takes its approval, so no holder statement of its own is in the folder.
     const words = await asks(computer('Ana’s tablet'))
     expect(await a.service.approve(words)).toEqual({ ok: true, name: 'Ana’s tablet' })
     const tablet = deviceAsking(ws, words)
     plant(ws, [personOf(a), 'holders', `${tablet}.json`], makeHolder(OTHER_PERSON, tablet, now))
     plant(ws, [personOf(a), 'holders', `${publicKeyOf(PLANTED_DEVICE)}.json`], makeHolder(OTHER_PERSON, publicKeyOf(PLANTED_DEVICE), now))
+    // Past the window the tick deletes the approval, which counts the tablet while it stands (#2262).
+    now += 46 * 60_000
     for (const each of [a, b]) await each.service.tick()
     for (const each of [a, b]) expect(viewIn(await each.service.state(), 'ready').holders).toBe(2)
   })
