@@ -9,8 +9,8 @@ export interface RelayProtocols {
   newest: number
 }
 
-/** What this version of the code speaks: 2 since a device shows the marks of what it heard (backlog #2417). A change that an older side would misread raises `newest`, and `oldest` once the older messages are no longer understood. */
-export const RELAY_PROTOCOLS: RelayProtocols = { oldest: 2, newest: 2 }
+/** What this version of the code speaks: 3 since an epoch comes with the wraps of its key (backlog #2449). A change that an older side would misread raises `newest`, and `oldest` once the older messages are no longer understood. */
+export const RELAY_PROTOCOLS: RelayProtocols = { oldest: 3, newest: 3 }
 
 /** The side whose newest version is older than all the other speaks, which an update of that side mends. */
 export type RelayApart = 'aleph-older' | 'relay-older'

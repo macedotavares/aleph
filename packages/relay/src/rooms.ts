@@ -14,6 +14,8 @@ import {
   type DeviceRemoval,
   type JoinAnswer,
   type JoinRequest,
+  type KeyWrap,
+  type MemberGrant,
   type OwnerWrap,
   type PublicKeyHex,
   type RecordRefusal,
@@ -187,21 +189,51 @@ function wrapNoteOf(doc: unknown): { epoch: number; recipient: PublicKeyHex; kin
   return wrap === undefined ? undefined : { epoch: wrap['epoch'] as number, recipient: wrap['to'] as PublicKeyHex, kind: wrap['kind'] as 'person' | 'device' }
 }
 
+/** Why the room can't take a document its signer may put, by what the room holds now; null where it can. */
+function outOfPlace(roster: Roster | null, purpose: ControlPurpose, doc: unknown, members: number): Refusal | null {
+  if (purpose === 'member-grant' && !isMember(roster, (doc as MemberGrant).subject) && (roster?.members.length ?? 0) >= members) {
+    return refuse('too-many-members', `A room has at most ${members} members here.`)
+  }
+  // An epoch follows the room's own, one at a time: of two of the owner's computers that start one at the same moment, the first holds.
+  if (purpose === 'epoch' && (doc as { epoch: number }).epoch !== (roster?.epoch ?? 0) + 1) {
+    return refuse('stale-epoch', 'An epoch document starts the epoch after the room’s own.')
+  }
+  return null
+}
+
 /** Where a control document stands in its room's log, and whether it stood there before this put. */
 interface PutControl extends Stored {
   records: number
   purpose: ControlPurpose
   again: boolean
+  /** The wraps an epoch came with, each as the log holds it now. */
+  wraps: TakenBack[]
+}
+
+/** What a put says beside its document: the wraps of an epoch's key. */
+interface PutBeside {
+  wraps?: readonly KeyWrap[]
+}
+
+/** Why an epoch's wraps can't be stored with it: each is one the caller's own person signed. Null where they all are. */
+function wrapsRefusal(ctx: RoomContext, caller: Caller, room: PublicKeyHex, wraps: readonly KeyWrap[]): Refusal | null {
+  const removals = removalsFor(ctx, [caller.person])
+  const passes = wraps.every((wrap) => {
+    const check = checkControl(wrap, room, { removals })
+    return check.ok && check.purpose === 'wrap' && check.person === caller.person
+  })
+  return passes ? null : refuse(BAD_DOCUMENT, 'A device puts an epoch with the wraps its own person signed.')
 }
 
 /**
  * Adds a control document to `room`'s log: a grant, a removal, an epoch, a leave, an accept or
  * a wrap that passes its check (D24 to D27), put by whom `mayPutControl` allows. A grant to someone
  * new is held to the room's members, and every document to the room's bytes. An epoch is the
- * one after the room's own. A grant answers the person's knock in the same write. A document the log holds already,
+ * one after the room's own, and goes in with the wraps of its key in one write, so a computer that stops in between leaves
+ * no room under a key nobody has. A grant answers the person's knock in the same write. A document the log holds already,
  * sent again by a device whose line dropped before the answer, is answered with its own number and stored once (`again`).
  */
-export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex, doc: unknown): Ruled<PutControl> {
+export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex, doc: unknown, { wraps = [] }: PutBeside = {}): Ruled<PutControl> {
   const found = roomOf(ctx, room)
   if (!found.ok) return found
   const { row } = found
@@ -211,27 +243,26 @@ export function putControl(ctx: RoomContext, caller: Caller, room: PublicKeyHex,
       ? refuse('malformed', 'The document is no control document of this room.')
       : refuse(BAD_DOCUMENT, `The document's check refused it (${check.reason}).`)
   const roster = rosterNow(ctx, row)
-  const refused = mayPutControl(caller, row, roster, check)
+  const refused = mayPutControl(caller, row, roster, check) ?? wrapsRefusal(ctx, caller, room, wraps)
   if (refused !== null) return refused
   const bytes = bytesOf(doc)
   const held = ctx.store.controlHeld(room, bytes)
-  if (held !== undefined) return { ok: true, ...held, purpose: check.purpose, again: true }
+  if (held !== undefined) return { ok: true, ...held, purpose: check.purpose, again: true, wraps: [] }
   const { limits } = ctx.config
-  const subject = (doc as { subject?: PublicKeyHex }).subject
-  if (check.purpose === 'member-grant' && subject !== undefined && !isMember(roster, subject) && (roster?.members.length ?? 0) >= limits.members) {
-    return refuse('too-many-members', `A room has at most ${limits.members} members here.`)
-  }
-  // An epoch follows the room's own, one at a time: of two of the owner's computers that start one at the same moment, the first holds.
-  if (check.purpose === 'epoch' && (doc as { epoch: number }).epoch !== (roster?.epoch ?? 0) + 1) {
-    return refuse('stale-epoch', 'An epoch document starts the epoch after the room’s own.')
-  }
-  if (row.bytes + bytes.length > limits.room) return refuse('room-full', `A room holds at most ${limits.room} bytes here.`)
+  const misplaced = outOfPlace(roster, check.purpose, doc, limits.members)
+  if (misplaced !== null) return misplaced
+  const added = wraps.reduce((sum, wrap) => sum + bytesOf(wrap).length, bytes.length)
+  if (row.bytes + added > limits.room) return refuse('room-full', `A room holds at most ${limits.room} bytes here.`)
   const { store } = ctx
+  const at = stampOf(ctx.clock())
+  const { records } = row
   const stored = store.transaction(() => {
-    if (check.purpose === 'member-grant' && subject !== undefined) store.dropKnock(room, subject)
-    return store.putControl(room, bytes, stampOf(ctx.clock()), wrapNoteOf(doc))
+    if (check.purpose === 'member-grant') store.dropKnock(room, (doc as MemberGrant).subject)
+    const first = store.putControl(room, bytes, at, wrapNoteOf(doc))
+    const beside = wraps.map((wrap) => ({ ...store.putControl(room, bytesOf(wrap), at, wrapNoteOf(wrap)), records, purpose: 'wrap' as const, control: wrap }))
+    return { ...first, wraps: beside }
   })
-  return { ok: true, ...stored, records: row.records, purpose: check.purpose, again: false }
+  return { ok: true, ...stored, records, purpose: check.purpose, again: false }
 }
 
 /** A document `putBack` stored, as the room's followers are sent it. */

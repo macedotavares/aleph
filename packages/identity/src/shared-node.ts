@@ -11,6 +11,7 @@ import {
   RELAY_HELLO_PURPOSE,
   RELAY_PROTOCOLS,
   relayClientMessageProblems,
+  roomControlProblems,
   ROOM_OPEN_PURPOSE,
   WRAP_PURPOSE,
   type ControlCheck,
@@ -232,7 +233,7 @@ export function checkControl(doc: unknown, room: PublicKeyHex, known: Known): Co
   if (!isRecord(doc)) return { ok: false, reason: 'malformed' }
   const named = roomNamed(doc)
   const own = isPublicKey(named) ? named : room
-  if (relayClientMessageProblems({ type: 'put-control', id: 0, room: own, control: doc }).length > 0) return { ok: false, reason: 'malformed' }
+  if (roomControlProblems(doc, own).length > 0) return { ok: false, reason: 'malformed' }
   if (named !== room) return { ok: false, reason: 'wrong-room' }
   const byDevice = deviceSigned(doc)
   if (byDevice !== null) return deviceControl(doc, byDevice, known)
