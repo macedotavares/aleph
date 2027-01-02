@@ -164,7 +164,7 @@ const UNCHECKED: Record<string, Handler> = {
   existing_blocks: (c, x) => blockReads.existingBlocks(c, a(x, 'ids')),
   get_placement_count: (c, x) => blockReads.getPlacementCount(c, a(x, 'id')),
   get_rendering_count: (c, x) => blockReads.getRenderingCount(c, a(x, 'id')),
-  get_place_count: (c, x) => blockReads.getPlaceCount(c, a(x, 'id'), a(x, 'every')),
+  get_place_count: (c, x) => blockReads.getPlaceCount(c, a(x, 'id'), a<boolean | undefined>(x, 'every')),
   get_reference_count: (c, x) => blockReads.getReferenceCount(c, a(x, 'id'), a<boolean | undefined>(x, 'every')),
   reference_parts: (c, x) => completeRows.referenceParts(c, a(x, 'blockId')),
   is_clone_placement: (c, x) => completeRows.isClonePlacement(c, a(x, 'placementId')),
@@ -510,7 +510,7 @@ const UNCHECKED: Record<string, Handler> = {
   // --- trash ----------------------------------------------------------------
   // With `takeBack`, the undo of a restore that took a row out of a shared node: its old id goes back to the Trash.
   trash_block: (c, x) => {
-    takenOut.withTakeBack(c, a(x, 'takeBack'), a(x, 'blockId'), (blockId) => {
+    takenOut.withTakeBack(c, a<TakenOut | undefined>(x, 'takeBack'), a(x, 'blockId'), (blockId) => {
       trash.trashBlock(c, blockId)
     })
   },
@@ -520,7 +520,7 @@ const UNCHECKED: Record<string, Handler> = {
   // made plain, and its undo (docs/plans/restore-puts-links-back.md).
   restore_from_trash: (c, x) => trashRelink.restoreFromTrash(c, a(x, 'blockId')),
   unrestore_from_trash: (c, x) => {
-    takenOut.withTakeBack(c, a(x, 'takeBack'), a(x, 'blockId'), (blockId) => {
+    takenOut.withTakeBack(c, a<TakenOut | undefined>(x, 'takeBack'), a(x, 'blockId'), (blockId) => {
       trashRelink.unrestoreFromTrash(c, {
         blockId,
         relinked: a<RelinkedFromTrash | null | undefined>(x, 'relinked') ?? null,
@@ -537,7 +537,7 @@ const UNCHECKED: Record<string, Handler> = {
   },
   // With the take-outs of rows the run's undo took out of a shared node, taken back first.
   trash_blocks: (c, x) => {
-    trash.trashBlocks(c, a(x, 'blockIds'), a(x, 'takeBack') ?? [])
+    trash.trashBlocks(c, a(x, 'blockIds'), a<TakenOut[] | undefined>(x, 'takeBack') ?? [])
   },
   // The take-outs its restores made.
   restore_blocks: (c, x) => trash.restoreBlocks(c, a(x, 'blockIds')),
