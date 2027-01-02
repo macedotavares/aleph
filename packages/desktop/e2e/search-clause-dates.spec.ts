@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { gotoSection, launchOn, type Workspace, workspaceText } from './workspace.js'
 import { drawer } from '../test-support/org-headings.js'
+import { choose } from './dropdowns.js'
 
 // The app's clock starts on a day of the fixture's year, so its dates read without one (docs/plans/app-clock.md).
 const NOW = '2026-10-22T10:00:00'
@@ -105,7 +106,7 @@ test('Created, Edited and Done: a time for before and after, none for "on", and 
     await expect.poll(() => queryOf(ws)).toContain('"date":"2026-10-01T09:30"')
 
     // "On" is the whole day: the time goes, and the picker offers none.
-    await clause.locator('.search-clause-op-select').nth(1).selectOption('on')
+    await choose(clause.locator('.search-clause-op-select').nth(1), 'on')
     await expect(chip).toHaveText('Thursday, 1 October')
     await expect.poll(() => queryOf(ws)).toContain('"op":"on","date":"2026-10-01"')
     picker = await openPicker(page, clause)

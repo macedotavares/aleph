@@ -33,7 +33,7 @@ interface PageViewOptionsValue {
 
 const PageViewOptionsContext = createContext<PageViewOptionsValue | null>(null)
 
-const FIRST_CONTROL = 'select, button:not([tabindex="-1"]), input:not([tabindex="-1"])'
+const FIRST_CONTROL = 'button:not([tabindex="-1"]), input:not([tabindex="-1"])'
 
 /** A layer over the page: a press in one, such as a picker the options opened, is no press elsewhere. */
 const LAYER = '.overlay-surface, [role="dialog"], [role="menu"], [role="listbox"]'

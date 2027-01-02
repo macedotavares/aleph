@@ -30,7 +30,9 @@
 //
 //   5. No `<select>` is written outside Select.
 //   6. No stylesheet but primitives.css gives `.select`, or a class passed to
-//      `<Select>`, a box. A caller's class sets layout alone.
+//      `<Select>` or `<PickerSelect>`, a box. A caller's class sets layout alone.
+//   6b. View… and a search's criteria hold no native dropdown: each opens the
+//      shared picker, `<PickerSelect>` (#2490).
 //
 // `components/EmptyState.tsx` draws every empty state (D140):
 //
@@ -368,8 +370,14 @@ describe('a dropdown is drawn by Select', () => {
     expect(found, 'A dropdown is drawn by hand. Use `<Select>` (components/buttons/Select.tsx).').toEqual([])
   })
 
+  it('the filter and sort panels open the shared picker', () => {
+    const panels = ['components/ViewPanel.tsx', 'components/SearchClauseRow.tsx']
+    const native = panels.filter((file) => tagsOf(present(sources.find((s) => s.file === file)).text, 'Select').length > 0)
+    expect(native, "A system menu is hard to use on a long list of properties. Use `<PickerSelect>` (components/picker/PickerSelect.tsx).").toEqual([])
+  })
+
   it('no stylesheet styles a select\'s box outside primitives.css', () => {
-    const passed = classesGivenTo(['Select'], ['select'], ['className'])
+    const passed = classesGivenTo(['Select', 'PickerSelect'], ['select'], ['className'])
     const unexpected = boxRules((c) => passed.has(c)).filter((r) => !ALLOWED_SELECT_CSS.has(r))
     expect(
       unexpected,
@@ -378,7 +386,7 @@ describe('a dropdown is drawn by Select', () => {
   })
 
   it('the select allow-list has no dead entries', () => {
-    const passed = classesGivenTo(['Select'], ['select'], ['className'])
+    const passed = classesGivenTo(['Select', 'PickerSelect'], ['select'], ['className'])
     const found = new Set(boxRules((c) => passed.has(c)))
     expect([...ALLOWED_SELECT_CSS].filter((r) => !found.has(r)), 'ALLOWED_SELECT_CSS names a rule that no longer styles a select: delete the entry').toEqual([])
   })

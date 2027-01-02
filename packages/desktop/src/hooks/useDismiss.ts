@@ -19,17 +19,46 @@ export interface DismissOptions {
   closeOnScroll?: boolean
 }
 
-// The popover that is open, if any. Opening one closes the other, whatever
-// surface it belongs to, through its own `onDismiss`, so a popover holding
-// typed text saves it then too.
-let openDismiss: (() => void) | null = null
+interface OpenPopover {
+  surface: RefObject<HTMLElement | null>
+  dismiss: () => void
+}
+
+// The open popovers, each opened from inside the one before it: a list's
+// picker in View…, a date's calendar in a filter. Opening one closes every
+// other it wasn't opened from, whatever surface it belongs to, through its own
+// `onDismiss`, so a popover holding typed text saves it then too.
+const open: OpenPopover[] = []
 let openCount = 0
+
+function elementOf(trigger: Trigger): Element | null {
+  return trigger && 'current' in trigger ? trigger.current : trigger ?? null
+}
+
+/** Whether `target` is in a popover opened from inside the one on `surface`. */
+function inChildOf(surface: RefObject<HTMLElement | null>, target: Node): boolean {
+  const at = open.findIndex((p) => p.surface === surface)
+  return at !== -1 && open.slice(at + 1).some((p) => p.surface.current?.contains(target) === true)
+}
+
+/** Closes the open popovers `trigger` isn't inside, the last opened first. */
+function closeOthers(trigger: Element | null): void {
+  for (const popover of [...open].reverse()) {
+    if (trigger !== null && popover.surface.current?.contains(trigger) === true) return
+    // Off the list at once: its own effect runs only once React removes it.
+    open.splice(open.indexOf(popover), 1)
+    popover.dismiss()
+  }
+}
 
 /**
  * The one closing rule for popovers (design-system D49): a press anywhere
  * outside the popover closes it, and so does Escape (through the overlay
  * stack, `lib/overlay-stack.ts`); one popover is open at
- * a time. A popover that holds typed text keeps or saves it in `onDismiss`.
+ * a time. A popover whose `trigger` is inside an open one is that one's child:
+ * both stay open, a press in the child is inside its parent, and Escape closes
+ * the child first. A popover that holds typed text keeps or saves it in
+ * `onDismiss`.
  *
  * Presses are heard in the capture phase, before rows and triggers that stop
  * a press from propagating (to keep selection and drag out of it). And while
@@ -50,29 +79,29 @@ export function useDismiss(
   triggerRef.current = trigger
 
   useEffect(() => {
-    const dismiss = () => { dismissRef.current() }
-    if (openDismiss !== null) openDismiss()
-    openDismiss = dismiss
+    const self: OpenPopover = { surface: ref, dismiss: () => { dismissRef.current() } }
+    closeOthers(elementOf(triggerRef.current))
+    open.push(self)
     openCount += 1
     document.documentElement.dataset.popoverOpen = ''
     // Escape goes to the topmost overlay alone, this popover among them.
     const leave = pushOverlay(() => { (escapeRef.current ?? dismissRef.current)() })
     return () => {
       leave()
-      if (openDismiss === dismiss) openDismiss = null
+      const at = open.indexOf(self)
+      if (at !== -1) open.splice(at, 1)
       openCount -= 1
       if (openCount === 0) delete document.documentElement.dataset.popoverOpen
     }
-  }, [])
+  }, [ref])
 
   useEffect(() => {
     const inside = (target: EventTarget | null) =>
-      target instanceof Node && ref.current?.contains(target) === true
+      target instanceof Node && (ref.current?.contains(target) === true || inChildOf(ref, target))
 
     function onMouseDown(e: MouseEvent) {
       if (inside(e.target)) return
-      const t = triggerRef.current
-      const triggerEl = t && 'current' in t ? t.current : t
+      const triggerEl = elementOf(triggerRef.current)
       if (triggerEl && e.target instanceof Node && triggerEl.contains(e.target)) {
         swallowNextClick(triggerEl)
       }

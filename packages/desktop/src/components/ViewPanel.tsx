@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef } from 'react'
+import { useCallback, useRef } from 'react'
 import {
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
@@ -14,7 +14,7 @@ import {
 } from '@aleph/shared'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { Icon } from './Icon.js'
-import { Select } from './buttons/Select.js'
+import { PickerSelect, type PickerChoice } from './picker/PickerSelect.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
 import { Switch } from './buttons/Switch.js'
 import { useDismiss } from '../hooks/useDismiss.js'
@@ -66,6 +66,28 @@ import { layoutShown, numbersShown } from '../lib/layout-shown.js'
 // `useBlockViewSettings`.
 
 const NONE = ''
+
+const SORTS: PickerChoice[] = [
+  { value: NONE, label: 'Your order' },
+  { value: 'text', label: 'Text' },
+  { value: 'created', label: 'Date created' },
+  { value: 'edited', label: 'Date edited' },
+]
+
+interface Field {
+  id: string
+  name: string
+}
+
+/** A field in a dropdown that lists fields alone. */
+const byId = (f: Field): PickerChoice => ({ value: f.id, label: f.name })
+
+/** A field in a dropdown that lists other choices too, as `sortValue` and `pictureValue` name it. */
+const asField = (f: Field): PickerChoice => ({ value: `field:${f.id}`, label: f.name })
+
+/** Sort's choices. The Library keeps its own order and is always sorted (your note of 2026-11-23). */
+const sortChoices = (blockId: string, fields: readonly Field[]): PickerChoice[] =>
+  [...SORTS, ...fields.map(asField)].filter((c) => blockId !== LIBRARY_BLOCK_ID || c.value !== NONE)
 
 const DIRECTIONS = [
   { id: 'asc', label: 'Ascending' },
@@ -149,7 +171,6 @@ export function ViewOptions({
   save: (next: BlockView) => Promise<void>
   filterSource: QuerySource
 }) {
-  const controlId = useId()
   const { items: definitions } = useChildren(PROPERTIES_BLOCK_ID, true, WHOLE_LIST)
   const sortFieldId = view.sort?.by === 'field' ? view.sort.propertyId : null
   const sortFieldName = useFieldName(sortFieldId)
@@ -177,6 +198,7 @@ export function ViewOptions({
   if (picture.propertyId !== null && !pictureChoices.some((f) => f.id === picture.propertyId)) pictureChoices.push({ id: picture.propertyId, name: pictureFieldName })
   // A property set by a formula shows; it neither sorts nor groups yet (FX4 2.16), unless chosen before.
   const orders = (chosen: string | null) => fields.filter((f) => setBy.get(f.id) !== 'formula' || f.id === chosen)
+  const unshown = fields.filter((f) => !shown.includes(f.id))
   const sortBy = (value: string) => {
     if (value === NONE) return void save({ ...view, sort: null })
     const [by, id] = value.startsWith('field:') ? ['field', value.slice('field:'.length)] : [value, null]
@@ -188,22 +210,9 @@ export function ViewOptions({
       <div className="view-panel-line">
         {libraryFilter !== null && <LibraryFilterRow filter={libraryFilter} />}
         <div className="view-panel-field">
-          <label className="view-panel-label" htmlFor={`${controlId}-sort`}>
-            Sort
-          </label>
+          <span className="view-panel-label">Sort</span>
           <div className="view-panel-control">
-            <Select id={`${controlId}-sort`} aria-label="Sort by" value={sortValue(view)} onChange={(e) => { sortBy(e.target.value) }}>
-              {/* The Library keeps its own order and is always sorted (your note of 2026-11-23). */}
-              {blockId !== LIBRARY_BLOCK_ID && <option value={NONE}>Your order</option>}
-              <option value="text">Text</option>
-              <option value="created">Date created</option>
-              <option value="edited">Date edited</option>
-              {orders(sortFieldId).map((f) => (
-                <option key={f.id} value={`field:${f.id}`}>
-                  {f.name}
-                </option>
-              ))}
-            </Select>
+            <PickerSelect label="Sort by" value={sortValue(view)} choices={sortChoices(blockId, orders(sortFieldId))} onChange={sortBy} />
             {view.sort !== null && (
               <SegmentedControl
                 segments={DIRECTIONS}
@@ -215,22 +224,13 @@ export function ViewOptions({
           </div>
         </div>
         <div className="view-panel-field">
-          <label className="view-panel-label" htmlFor={`${controlId}-group`}>
-            Group
-          </label>
-          <Select
-            id={`${controlId}-group`}
-            aria-label="Group by"
+          <span className="view-panel-label">Group</span>
+          <PickerSelect
+            label="Group by"
             value={view.groupPropertyId ?? NONE}
-            onChange={(e) => void save({ ...view, groupPropertyId: e.target.value === NONE ? null : e.target.value })}
-          >
-            <option value={NONE}>None</option>
-            {orders(view.groupPropertyId).map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </Select>
+            choices={[{ value: NONE, label: 'None' }, ...orders(view.groupPropertyId).map(byId)]}
+            onChange={(id) => void save({ ...view, groupPropertyId: id === NONE ? null : id })}
+          />
         </div>
         {/* Nothing to show, and no field the rows have: no field. */}
         {(shown.length > 0 || fields.length > 0) && (
@@ -240,23 +240,15 @@ export function ViewOptions({
               {shown.map((id) => (
                 <ShownField key={id} id={id} onRemove={() => void save({ ...view, showFields: shown.filter((s) => s !== id) })} />
               ))}
-              {fields.some((f) => !shown.includes(f.id)) && (
-                <Select
-                  aria-label="Show a property"
-                  value={NONE}
-                  onChange={(e) => {
-                    if (e.target.value !== NONE) void save({ ...view, showFields: [...shown, e.target.value] })
-                  }}
-                >
-                  <option value={NONE}>{shown.length === 0 ? 'Nothing' : 'Add a property'}</option>
-                  {fields
-                    .filter((f) => !shown.includes(f.id))
-                    .map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.name}
-                      </option>
-                    ))}
-                </Select>
+              {unshown.length > 0 && (
+                <PickerSelect
+                  label="Show a property"
+                  value={null}
+                  shown={shown.length === 0 ? 'Nothing' : 'Add a property'}
+                  choices={unshown.map(byId)}
+                  emptyText="No properties match."
+                  onChange={(id) => void save({ ...view, showFields: [...shown, id] })}
+                />
               )}
             </div>
           </div>
@@ -302,22 +294,13 @@ export function ViewOptions({
           the cover, a field holding an image on one of the rows, or none; Fit beside it shows each picture whole. */}
         {cards && (
           <div className="view-panel-field">
-            <label className="view-panel-label" htmlFor={`${controlId}-picture`}>
-              Picture
-            </label>
-            <Select
-              id={`${controlId}-picture`}
+            <span className="view-panel-label">Picture</span>
+            <PickerSelect
+              label="Picture"
               value={pictureValue(picture)}
-              onChange={(e) => void save({ ...view, cardPicture: pictureOfValue(e.target.value, picture.fit) })}
-            >
-              <option value="cover">Cover</option>
-              {pictureChoices.map((f) => (
-                <option key={f.id} value={`field:${f.id}`}>
-                  {f.name}
-                </option>
-              ))}
-              <option value="none">None</option>
-            </Select>
+              choices={[{ value: 'cover', label: 'Cover' }, ...pictureChoices.map(asField), { value: 'none', label: 'None' }]}
+              onChange={(value) => void save({ ...view, cardPicture: pictureOfValue(value, picture.fit) })}
+            />
           </div>
         )}
         {cards && picture.source !== 'none' && (

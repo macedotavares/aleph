@@ -21,7 +21,7 @@ function Consumer() {
       </button>
       {api.open && (
         <div ref={api.regionRef} id={api.regionId} data-testid="card">
-          <select aria-label="Sort by" />
+          <button type="button" aria-label="Sort by" />
         </div>
       )}
     </div>
@@ -161,7 +161,7 @@ describe('PageViewOptionsProvider', () => {
       api = usePageViewOptions()
       return api.open ? (
         <div ref={api.regionRef} data-testid="card">
-          <select aria-label="Sort by" />
+          <button type="button" aria-label="Sort by" />
         </div>
       ) : null
     }

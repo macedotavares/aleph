@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
 import { drawer } from '../test-support/org-headings.js'
+import { choose } from './dropdowns.js'
 
 const SEARCH = 'fd300000-0000-4000-a000-000000000099'
 const id = (n: number) => `fd300000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
@@ -44,19 +45,19 @@ test('the Kind clause finds a date, a link and a number in the text', async () =
     await expect(page.locator('.search-setup-panel')).toBeVisible()
     await page.locator('.search-setup-actions button', { hasText: '+ Kind' }).click()
     const clause = page.locator('.search-clause-row').last()
-    await clause.getByLabel('Kind', { exact: true }).selectOption({ label: 'a date' })
+    await choose(clause.getByLabel('Kind', { exact: true }), 'a date')
     await expect.poll(() => results(page)).toEqual(['Call the bank <2026-10-12 Mon>'])
     // The sense is its own select: "is not a date" finds the rest.
-    await clause.getByLabel('Kind is or is not').selectOption({ label: 'is not' })
+    await choose(clause.getByLabel('Kind is or is not'), 'is not')
     await expect.poll(() => results(page)).toEqual(['42', 'Plain words', 'Read https://example.com'])
-    await clause.getByLabel('Kind is or is not').selectOption({ label: 'is' })
-    await clause.getByLabel('Kind', { exact: true }).selectOption({ label: 'a number' })
+    await choose(clause.getByLabel('Kind is or is not'), 'is')
+    await choose(clause.getByLabel('Kind', { exact: true }), 'a number')
     await expect.poll(() => results(page)).toEqual(['42'])
-    await clause.getByLabel('Kind', { exact: true }).selectOption({ label: 'a link' })
+    await choose(clause.getByLabel('Kind', { exact: true }), 'a link')
     await expect.poll(() => results(page)).toEqual(['Read https://example.com'])
 
     // An edit that makes a number of the plain row: the search finds it.
-    await clause.getByLabel('Kind', { exact: true }).selectOption({ label: 'a number' })
+    await choose(clause.getByLabel('Kind', { exact: true }), 'a number')
     const plain = page.locator('.block-editor-input', { hasText: /^Plain words$/ }).first()
     await plain.click()
     await page.keyboard.press('ControlOrMeta+a')

@@ -15,6 +15,7 @@ import { present } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 import { editorWithText, rowOf } from './rows.js'
 import { madeAt } from '../test-support/org-headings.js'
+import { choose } from './dropdowns.js'
 
 const { drawer } = madeAt('[2026-11-01 Sun 09:00]')
 const WEEK = 'vm000000-0000-4000-a000-000000000001'
@@ -303,7 +304,7 @@ test('a sort still moves the rows the list keeps on the row spring', async () =>
     await openFilter(page)
     const before = await tops(page)
     await startFrames(page, 1200)
-    await page.locator('.view-panel [aria-label="Sort by"]').selectOption('text')
+    await choose(page.locator('.view-panel [aria-label="Sort by"]'), 'Text')
     await expect.poll(() => shownUnderWeek(page)).toEqual(['Book the room', 'Buy milk', 'Talk about the budget', "The budget's detail"])
     const frames = await readFrames(page)
     await expect.poll(() => atRest(page)).toBe(true)

@@ -21,7 +21,7 @@ import { RemoveButton } from './buttons/RemoveButton.js'
 import type { ClauseDraft } from '../lib/search-draft.js'
 import { useClauseNodeRow } from '../hooks/search-panel-read.js'
 import { Icon } from './Icon.js'
-import { Select } from './buttons/Select.js'
+import { PickerSelect, type PickerChoice } from './picker/PickerSelect.js'
 import { TextInput } from './buttons/TextInput.js'
 
 // Op options per property type. Each option's label is self-contained
@@ -35,7 +35,15 @@ import { TextInput } from './buttons/TextInput.js'
 // switches a clause's property to a different type and the current op
 // isn't valid for the new type, the editor falls back to a sane
 // default (the first option for that type).
-interface OpOption { value: PropertyOp; label: string }
+type OpOption = PickerChoice<PropertyOp>
+
+/** A clause's choice, named by its key, as its dropdown lists it. */
+const keyedChoice = (c: { key: string; label: string }): PickerChoice => ({ value: c.key, label: c.label })
+
+const IS_CHOICES: Array<PickerChoice<'is' | 'is-not'>> = [
+  { value: 'is', label: 'is' },
+  { value: 'is-not', label: 'is not' },
+]
 
 const IS: OpOption = { value: 'eq', label: 'is' }
 const IS_NOT: OpOption = { value: 'neq', label: 'is not' }
@@ -335,23 +343,18 @@ function TagClauseEditor({
   return (
     <div className="search-clause-tag">
       <span className="search-clause-subject">Tag</span>
-      <Select
+      <PickerSelect
         className="search-clause-op-select"
         value={current.key}
-        onChange={(e) => {
-          const next = choices.find((c) => c.key === e.target.value)
+        choices={choices.map(keyedChoice)}
+        onChange={(key) => {
+          const next = choices.find((c) => c.key === key)
           if (!next) return
           // A presence op ignores the list; keep it anyway, so switching
           // back to "is one of" restores what was there.
           void tryChange(next.op, next.not, clause.tags)
         }}
-      >
-        {choices.map((c) => (
-          <option key={c.key} value={c.key}>
-            {c.label}
-          </option>
-        ))}
-      </Select>
+      />
       {takesTags && (
         <ChipPicker
           noun="tag"
@@ -442,20 +445,15 @@ function RelationClauseEditor({
   return (
     <div className="search-clause-body">
       <span className="search-clause-subject">Node</span>
-      <Select
+      <PickerSelect
         className="search-clause-op-select"
         value={`${clause.not ? 'not-' : ''}${clause.relation}`}
-        onChange={(e) => {
-          const pick = RELATION_CHOICES.find((c) => c.key === e.target.value)
+        choices={RELATION_CHOICES.map(keyedChoice)}
+        onChange={(key) => {
+          const pick = RELATION_CHOICES.find((c) => c.key === key)
           if (pick) onChange({ relation: pick.relation, not: pick.not })
         }}
-      >
-        {RELATION_CHOICES.map((c) => (
-          <option key={c.key} value={c.key}>
-            {c.label}
-          </option>
-        ))}
-      </Select>
+      />
       {/* The picked node is a real outline row (rule §10, "everything is a
           node"): it wraps like any row, and its bullet, menu and editor
           work as they do in the outline. The query stores only its id. */}
@@ -537,6 +535,13 @@ function RelationClauseEditor({
 // negated (2026-11-13), as Notion and Airtable offer "does not contain".
 // ---------------------------------------------------------------------------
 
+const TEXT_CHOICES: PickerChoice[] = [
+  { value: 'words', label: 'contains' },
+  { value: 'exact', label: 'contains exactly' },
+  { value: 'not-words', label: 'does not contain' },
+  { value: 'not-exact', label: 'does not contain exactly' },
+]
+
 function TextClauseEditor({
   clause,
   onChange,
@@ -547,16 +552,12 @@ function TextClauseEditor({
   return (
     <div className="search-clause-body">
       <span className="search-clause-subject">Text</span>
-      <Select
+      <PickerSelect
         className="search-clause-op-select"
         value={`${clause.not ? 'not-' : ''}${clause.exact ? 'exact' : 'words'}`}
-        onChange={(e) => { onChange({ exact: e.target.value.endsWith('exact'), not: e.target.value.startsWith('not-') }) }}
-      >
-        <option value="words">contains</option>
-        <option value="exact">contains exactly</option>
-        <option value="not-words">does not contain</option>
-        <option value="not-exact">does not contain exactly</option>
-      </Select>
+        choices={TEXT_CHOICES}
+        onChange={(key) => { onChange({ exact: key.endsWith('exact'), not: key.startsWith('not-') }) }}
+      />
       <TextInput
         clearable
         dense
@@ -645,18 +646,15 @@ function TaskClauseEditor({
   return (
     <div className="search-clause-body">
       <span className="search-clause-subject">Task</span>
-      <Select
+      <PickerSelect
         className="search-clause-op-select"
         value={selected.key}
-        onChange={(e) => {
-          const pick = choices.find((c) => c.key === e.target.value)
+        choices={choices.map(keyedChoice)}
+        onChange={(key) => {
+          const pick = choices.find((c) => c.key === key)
           if (pick) onChange({ state: pick.state, not: pick.not })
         }}
-      >
-        {choices.map((c) => (
-          <option key={c.key} value={c.key}>{c.label}</option>
-        ))}
-      </Select>
+      />
     </div>
   )
 }
@@ -684,18 +682,15 @@ function ShapeClauseEditor({
   return (
     <div className="search-clause-body">
       <span className="search-clause-subject">Shape</span>
-      <Select
+      <PickerSelect
         className="search-clause-op-select"
         value={selected.key}
-        onChange={(e) => {
-          const pick = SHAPE_CHOICES.find((c) => c.key === e.target.value)
+        choices={SHAPE_CHOICES.map(keyedChoice)}
+        onChange={(key) => {
+          const pick = SHAPE_CHOICES.find((c) => c.key === key)
           if (pick) onChange({ shape: pick.shape, not: pick.not })
         }}
-      >
-        {SHAPE_CHOICES.map((c) => (
-          <option key={c.key} value={c.key}>{c.label}</option>
-        ))}
-      </Select>
+      />
     </div>
   )
 }
@@ -728,25 +723,20 @@ function KindClauseEditor({
   return (
     <div className="search-clause-body">
       <span className="search-clause-subject">Kind</span>
-      <Select
+      <PickerSelect
         className="search-clause-op-select"
-        aria-label="Kind is or is not"
+        label="Kind is or is not"
         value={clause.not ? 'is-not' : 'is'}
-        onChange={(e) => { onChange({ not: e.target.value === 'is-not' }) }}
-      >
-        <option value="is">is</option>
-        <option value="is-not">is not</option>
-      </Select>
-      <Select
+        choices={IS_CHOICES}
+        onChange={(key) => { onChange({ not: key === 'is-not' }) }}
+      />
+      <PickerSelect
         className="search-clause-op-select"
-        aria-label="Kind"
-        value={(KIND_FILTERS as readonly string[]).includes(clause.is) ? clause.is : KIND_FILTERS[0]}
-        onChange={(e) => { onChange({ is: e.target.value as KindFilter }) }}
-      >
-        {KIND_FILTERS.map((is) => (
-          <option key={is} value={is}>{KIND_LABELS[is]}</option>
-        ))}
-      </Select>
+        label="Kind"
+        value={KIND_FILTERS.find((is) => is === clause.is) ?? present(KIND_FILTERS[0])}
+        choices={KIND_FILTERS.map((is) => ({ value: is, label: KIND_LABELS[is] }))}
+        onChange={(is) => { onChange({ is }) }}
+      />
     </div>
   )
 }
@@ -760,6 +750,12 @@ const ORIGIN_LABELS: Record<OriginFilter, string> = {
   app: 'an app',
 }
 
+const EDITED_CHOICES: Array<PickerChoice<'any' | 'yes' | 'no'>> = [
+  { value: 'any', label: 'edited or not' },
+  { value: 'yes', label: 'edited by you' },
+  { value: 'no', label: 'never edited by you' },
+]
+
 function OriginClauseEditor({
   clause,
   onChange,
@@ -770,35 +766,27 @@ function OriginClauseEditor({
   return (
     <div className="search-clause-body">
       <span className="search-clause-subject">Origin</span>
-      <Select
+      <PickerSelect
         className="search-clause-op-select"
-        aria-label="Origin is or is not"
-        onChange={(e) => { onChange({ not: e.target.value === 'is-not' }) }}
+        label="Origin is or is not"
         value={clause.not ? 'is-not' : 'is'}
-      >
-        <option value="is">is</option>
-        <option value="is-not">is not</option>
-      </Select>
-      <Select
+        choices={IS_CHOICES}
+        onChange={(key) => { onChange({ not: key === 'is-not' }) }}
+      />
+      <PickerSelect
         className="search-clause-op-select"
-        aria-label="Origin"
-        value={(ORIGIN_FILTERS as readonly string[]).includes(clause.from) ? clause.from : ORIGIN_FILTERS[0]}
-        onChange={(e) => { onChange({ from: e.target.value as OriginFilter }) }}
-      >
-        {ORIGIN_FILTERS.map((from) => (
-          <option key={from} value={from}>{ORIGIN_LABELS[from]}</option>
-        ))}
-      </Select>
-      <Select
+        label="Origin"
+        value={ORIGIN_FILTERS.find((from) => from === clause.from) ?? present(ORIGIN_FILTERS[0])}
+        choices={ORIGIN_FILTERS.map((from) => ({ value: from, label: ORIGIN_LABELS[from] }))}
+        onChange={(from) => { onChange({ from }) }}
+      />
+      <PickerSelect
         className="search-clause-op-select"
-        aria-label="Edited by you"
+        label="Edited by you"
         value={clause.edited}
-        onChange={(e) => { onChange({ edited: e.target.value as 'any' | 'yes' | 'no' }) }}
-      >
-        <option value="any">edited or not</option>
-        <option value="yes">edited by you</option>
-        <option value="no">never edited by you</option>
-      </Select>
+        choices={EDITED_CHOICES}
+        onChange={(edited) => { onChange({ edited }) }}
+      />
     </div>
   )
 }
@@ -807,6 +795,19 @@ function OriginClauseEditor({
 // Date clause (O2b): created / edited / done before or after a day, or in
 // the last N days.
 // ---------------------------------------------------------------------------
+
+const TIME_FIELD_CHOICES: Array<PickerChoice<TimeField>> = [
+  { value: 'created', label: 'Created' },
+  { value: 'edited', label: 'Edited' },
+  { value: 'done', label: 'Done' },
+]
+
+const TIME_OP_CHOICES: Array<PickerChoice<'before' | 'after' | 'on' | 'within'>> = [
+  { value: 'on', label: 'on' },
+  { value: 'before', label: 'before' },
+  { value: 'after', label: 'after' },
+  { value: 'within', label: 'in the last' },
+]
 
 function TimeClauseEditor({
   clause,
@@ -827,20 +828,17 @@ function TimeClauseEditor({
         : null
   return (
     <div className="search-clause-body">
-      <Select
+      <PickerSelect
         className="search-clause-op-select"
         value={clause.field}
-        onChange={(e) => { onChange({ field: e.target.value as TimeField }) }}
-      >
-        <option value="created">Created</option>
-        <option value="edited">Edited</option>
-        <option value="done">Done</option>
-      </Select>
-      <Select
+        choices={TIME_FIELD_CHOICES}
+        onChange={(field) => { onChange({ field }) }}
+      />
+      <PickerSelect
         className="search-clause-op-select"
         value={clause.op}
-        onChange={(e) => {
-          const op = e.target.value as 'before' | 'after' | 'on' | 'within'
+        choices={TIME_OP_CHOICES}
+        onChange={(op) => {
           // These times are never in the future: "after today" finds
           // nothing and "before today" all but today, so today goes with
           // "on" alone; before and after ask for a day (2026-10-11).
@@ -850,12 +848,7 @@ function TimeClauseEditor({
           else if ((op === 'before' || op === 'after') && clause.date === 'today') onChange({ op, date: '' })
           else onChange({ op })
         }}
-      >
-        <option value="on">on</option>
-        <option value="before">before</option>
-        <option value="after">after</option>
-        <option value="within">in the last</option>
-      </Select>
+      />
       {clause.op === 'within' ? (
         <>
           <TextInput
@@ -942,37 +935,17 @@ function PropertyClauseEditor({
 
   return (
     <div className="search-clause-property">
-      <Select
+      {/* A field set by a system variable holds no values: the Created and
+          Edited clauses read the block's times. */}
+      <PickerSelect
         className="search-clause-property-select"
         value={clause.propertyId}
-        onChange={(e) =>
-          { onChange({ propertyId: e.target.value, values: [] }) }
-        }
-      >
-        {definitions.length === 0 && (
-          <option value="" disabled>
-            no properties yet
-          </option>
-        )}
-        {/* A field set by a system variable holds no values: the Created and
-            Edited clauses read the block's times. */}
-        {definitions.filter((d) => d.setBy === null).map((d) => (
-          <option key={d.id} value={d.id}>
-            {formatPropertyName(d.name)}
-          </option>
-        ))}
-      </Select>
-      <Select
-        className="search-clause-op-select"
-        value={effectiveOp}
-        onChange={(e) => { handleOpChange(e.target.value as PropertyOp) }}
-      >
-        {opOptions.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </Select>
+        choices={definitions.filter((d) => d.setBy === null).map((d) => ({ value: d.id, label: formatPropertyName(d.name) }))}
+        shown={def !== undefined ? formatPropertyName(def.name) : definitions.length === 0 ? 'no properties yet' : undefined}
+        emptyText="No properties match."
+        onChange={(propertyId) => { onChange({ propertyId, values: [] }) }}
+      />
+      <PickerSelect className="search-clause-op-select" value={effectiveOp} choices={opOptions} onChange={handleOpChange} />
       {!isValueless && (
         // Dates keep their calendar, booleans their select; everything else
         // picks from the property's values.
@@ -1105,6 +1078,12 @@ function ValuePicker({
 // searches stay live as time advances.
 // ---------------------------------------------------------------------------
 
+const BOOLEAN_CHOICES: PickerChoice[] = [
+  { value: '', label: '—' },
+  { value: 'true', label: 'true' },
+  { value: 'false', label: 'false' },
+]
+
 function SingleValueEditor({
   propType,
   value,
@@ -1149,15 +1128,7 @@ function SingleValueEditor({
   }
   if (propType === 'boolean') {
     return (
-      <Select
-        className="search-clause-op-select"
-        value={value?.raw ?? ''}
-        onChange={(e) => { setRaw(e.target.value) }}
-      >
-        <option value="">—</option>
-        <option value="true">true</option>
-        <option value="false">false</option>
-      </Select>
+      <PickerSelect className="search-clause-op-select" value={value?.raw ?? ''} choices={BOOLEAN_CHOICES} onChange={setRaw} />
     )
   }
   // text, url, image, location, file — plain text input.

@@ -13,6 +13,7 @@ import { MODE, runAction, writeFrom } from './typewriter-pages.js'
 import { editorWithText } from './rows.js'
 import { CALENDAR_NOW, datetree } from './calendar-days.js'
 import { drawer } from '../test-support/org-headings.js'
+import { choose } from './dropdowns.js'
 
 const id = (n: number) => `wm214200-0000-4000-a000-${String(n).padStart(12, '0')}`
 const LOG = `* Root
@@ -24,7 +25,7 @@ ${drawer(id(2))}**** Mend the net
 ${drawer(id(3))}`
 
 const CARD = `${PAGE} .page-view-options .view-panel`
-const SORT = `${CARD} select[aria-label="Sort by"]`
+const SORT = `${CARD} [aria-label="Sort by"]`
 const TITLE = `${PAGE} .hoist-title`
 const ROW_TEXT = `${PAGE} .outline-item-row .block-editor-input`
 
@@ -189,7 +190,7 @@ test('View… from the palette with the caret in a node’s title shows the opti
     // A choice takes effect, and the rows fill the same places in their new order.
     await runAction(page, 'View…')
     await cardOpen(page)
-    await page.locator(SORT).selectOption('text')
+    await choose(page.locator(SORT), 'Text')
     await expect.poll(async () => (await places(page, TITLE)).rows.map((r) => r.text)).toEqual(['Bail the skiff', 'Mend the net', 'Splice the line'])
     await expect.poll(() => workspaceText(ws.dir)).toContain(':SORT: text')
     await page.keyboard.press('Escape')

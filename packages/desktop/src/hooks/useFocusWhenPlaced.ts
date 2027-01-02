@@ -1,8 +1,9 @@
 import { useCallback, useRef } from 'react'
 
 /**
- * Focuses an input inside a `PortaledAutocomplete` the moment the popup is
- * placed: hand what this returns to its `onPlaced`.
+ * Focuses an input inside a `PortaledAutocomplete`, or a list that takes the
+ * keys itself, the moment the popup is placed: hand what this returns to its
+ * `onPlaced`.
  *
  * The popup stays `visibility: hidden` until it is placed, and a hidden input
  * refuses focus, so `autoFocus` lands nowhere. Placement lands before the
@@ -11,13 +12,13 @@ import { useCallback, useRef } from 'react'
  * elsewhere). Later placements, as the popup follows its anchor, leave focus
  * where the person put it.
  */
-export function useFocusWhenPlaced(ref: React.RefObject<HTMLInputElement | null>, { select = false }: { select?: boolean } = {}): () => void {
+export function useFocusWhenPlaced(ref: React.RefObject<HTMLElement | null>, { select = false }: { select?: boolean } = {}): () => void {
   const done = useRef(false)
   return useCallback(() => {
     const input = ref.current
     if (done.current || !input) return
     done.current = true
     input.focus()
-    if (select) input.select()
+    if (select && input instanceof HTMLInputElement) input.select()
   }, [ref, select])
 }

@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import { madeAt } from '../test-support/org-headings.js'
+import { choose } from './dropdowns.js'
 
 const crumbs = (page: Page) => page.locator('.breadcrumb-bar .crumb')
 
@@ -78,7 +79,7 @@ test('a sort on Tags and on Properties orders the section and lands on its drawe
     await gotoSection(page, 'Tags')
     await expect.poll(() => topRows(page)).toEqual(['zebra', 'apple'])
     await page.locator('.section-title-wrapper .page-view-button').click()
-    await page.locator('.view-panel').getByLabel('Sort by').selectOption({ label: 'Text' })
+    await choose(page.locator('.view-panel').getByLabel('Sort by'), 'Text')
     await expect.poll(() => topRows(page)).toEqual(['apple', 'zebra'])
     await expect.poll(org).toMatch(/\*\* Tags\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000004\n[^]*?:SORT: text\n:END:/)
     expect(org()).toMatch(/\*\*\* zebra\n[^]*\*\*\* apple\n/)
@@ -87,7 +88,7 @@ test('a sort on Tags and on Properties orders the section and lands on its drawe
     await gotoSection(page, 'Properties')
     await expect.poll(() => topRows(page)).toEqual(['status', 'notes'])
     await page.locator('.section-title-wrapper .page-view-button').click()
-    await page.locator('.view-panel').getByLabel('Sort by').selectOption({ label: 'Text' })
+    await choose(page.locator('.view-panel').getByLabel('Sort by'), 'Text')
     await expect.poll(() => topRows(page)).toEqual(['notes', 'status'])
     await expect.poll(org).toMatch(/\*\* Properties\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000005\n[^]*?:SORT: text\n:END:/)
     expect(org()).toMatch(/\*\*\* status\n[^]*\*\*\* notes\n/)

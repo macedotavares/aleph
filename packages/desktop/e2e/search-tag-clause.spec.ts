@@ -7,6 +7,7 @@ import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { madeAt } from '../test-support/org-headings.js'
 import { searchResults } from './search-panel.js'
+import { choose } from './dropdowns.js'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
 const SEARCH = 'aa000000-0000-4000-a000-000500000099'
@@ -39,7 +40,7 @@ test('a tag clause opens as "is one of" and widens with the picker', async () =>
   try {
     await openShelf(page)
     const clause = page.locator('.search-clause-tag')
-    await expect(clause.locator('.search-clause-op-select')).toHaveValue('one-of')
+    await expect(clause.locator('.search-clause-op-select')).toHaveText('is one of')
     await expect(clause.locator('.search-clause-chip')).toHaveText(['album'])
 
     // + tag opens the shared picker, listing every tag, album marked.
@@ -60,12 +61,12 @@ test('a tag clause opens as "is one of" and widens with the picker', async () =>
     const org = workspaceText(ws.dir)
     expect(org).toContain('{"kind":"tag","op":"has-any","tags":["album","book"]}')
 
-    await clause.locator('.search-clause-op-select').selectOption('all-of')
+    await choose(clause.locator('.search-clause-op-select'), 'is all of')
     await page.waitForTimeout(1500)
     const all = workspaceText(ws.dir)
     expect(all).toContain('{"kind":"tag","op":"has-all","tags":["album","book"]}')
 
-    await clause.locator('.search-clause-op-select').selectOption('none-of')
+    await choose(clause.locator('.search-clause-op-select'), 'is none of')
     await page.waitForTimeout(1500)
     const none = workspaceText(ws.dir)
     expect(none).toContain('{"kind":"not","child":{"kind":"tag","op":"has-any","tags":["album","book"]}}')
@@ -87,15 +88,15 @@ test('results follow the op', async () => {
     await page.keyboard.press('Escape')
     expect(await searchResults(page, 'Shelf')).toEqual(['Dune', 'Kind of Blue', 'Songbook'])
 
-    await clause.locator('.search-clause-op-select').selectOption('all-of')
+    await choose(clause.locator('.search-clause-op-select'), 'is all of')
     expect(await searchResults(page, 'Shelf')).toEqual(['Songbook'])
 
     // The workspace's own structure (anchors, calendar nodes, tag blocks) is
     // never a result, so a negated op lists nothing here.
-    await clause.locator('.search-clause-op-select').selectOption('none-of')
+    await choose(clause.locator('.search-clause-op-select'), 'is none of')
     expect(await searchResults(page, 'Shelf')).toEqual([])
 
-    await clause.locator('.search-clause-op-select').selectOption('not-set')
+    await choose(clause.locator('.search-clause-op-select'), 'has no tag')
     await expect(clause.locator('.search-clause-add-value')).toHaveCount(0)
   } finally {
     await ws.close()
@@ -110,7 +111,7 @@ test('an op changed and left at once is saved', async () => {
   const { page } = ws
   try {
     await openShelf(page)
-    await page.locator('.search-clause-tag .search-clause-op-select').selectOption('none-of')
+    await choose(page.locator('.search-clause-tag .search-clause-op-select'), 'is none of')
     await page.keyboard.press('ControlOrMeta+1')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
     await expect

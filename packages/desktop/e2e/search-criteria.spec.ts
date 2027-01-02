@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { drawer } from '../test-support/org-headings.js'
 import { addClauseButton, openSearchNode, searchResults } from './search-panel.js'
+import { choose } from './dropdowns.js'
 
 const SEARCH = 'aa000000-0000-4000-a000-000800000099'
 const STAGE = 'a1000000-0000-4000-a000-000800000001'
@@ -43,7 +44,7 @@ test('node, text and date clauses', async () => {
     // Node · descendant of · Reading list
     await addClauseButton(page, '+ Node').click()
     const node = page.locator('.search-clause-row').last()
-    await node.locator('.search-clause-op-select').selectOption('descendant-of')
+    await choose(node.locator('.search-clause-op-select'), 'descendant of')
     await node.locator('.search-clause-nodes .outline-item-add-row').click()
     await expect(page.locator('.picker-search')).toBeFocused()
     await page.keyboard.type('Reading')
@@ -86,8 +87,8 @@ test('a property clause picks from the options and the values in use, with count
     await openSearchNode(page, 'Library', 'Shelf')
     await addClauseButton(page, '+ Property').click()
     const clause = page.locator('.search-clause-row').last()
-    await clause.locator('.search-clause-property-select').selectOption(STAGE)
-    await expect(clause.locator('.search-clause-op-select')).toHaveValue('has-any')
+    await choose(clause.locator('.search-clause-property-select'), 'Stage')
+    await expect(clause.locator('.search-clause-op-select')).toHaveText('is one of')
 
     await clause.locator('.search-clause-add-value').click()
     const items = page.locator('.picker-item')
@@ -173,10 +174,10 @@ test('a Shape clause finds the blocks with children, and Not the ones without', 
     await openSearchNode(page, 'Library', 'Shelf')
     await addClauseButton(page, '+ Shape').click()
     const clause = page.locator('.search-clause-row').last()
-    await expect(clause.locator('.search-clause-op-select')).toHaveValue('children')
+    await expect(clause.locator('.search-clause-op-select')).toHaveText('has children')
     await expect.poll(() => searchResults(page, 'Shelf')).toEqual(expect.arrayContaining(['Reading list', 'Dune']))
     expect(await searchResults(page, 'Shelf')).not.toContain('Fresh')
-    await clause.locator('.search-clause-op-select').selectOption('no-children')
+    await choose(clause.locator('.search-clause-op-select'), 'has no children')
     await expect.poll(() => searchResults(page, 'Shelf')).toEqual(expect.arrayContaining(['Fresh', 'Ideas']))
     expect(await searchResults(page, 'Shelf')).not.toContain('Reading list')
     await expect.poll(() => org(ws.dir)).toContain('{"kind":"not","child":{"kind":"shape","shape":"children"}}')
@@ -196,16 +197,16 @@ test('Created, Edited and Done take today with "on" alone; before and after ask 
     const clause = page.locator('.search-clause-row').last()
     const op = clause.locator('.search-clause-op-select').nth(1)
 
-    await op.selectOption('on')
+    await choose(op, 'on')
     await expect(clause.locator('.search-clause-chip')).toHaveText('today')
     expect(await searchResults(page, 'Shelf')).toEqual(['Fresh'])
     await expect.poll(() => org(ws.dir)).toContain('{"kind":"time","field":"created","op":"on","date":"today"}')
 
-    await op.selectOption('after')
+    await choose(op, 'after')
     await expect(clause.locator('.search-clause-chip')).toHaveCount(0)
     await expect(clause.getByText('Pick a date')).toBeVisible()
 
-    await op.selectOption('on')
+    await choose(op, 'on')
     await expect(clause.locator('.search-clause-chip')).toHaveText('today')
   } finally {
     await ws.close()
@@ -243,8 +244,7 @@ ${drawer(DOING)}`
     await expect(add).toBeEnabled()
     await add.click()
     const clause = page.locator('.search-clause-row').last()
-    await expect(clause.locator(`.search-clause-property-select option[value="${STAGE}"]`)).toHaveCount(1)
-    await clause.locator('.search-clause-property-select').selectOption(STAGE)
+    await choose(clause.locator('.search-clause-property-select'), 'Stage')
     await clause.locator('.search-clause-add-value').click()
     await page.locator('.picker-item', { hasText: /^Todo/ }).click()
     await page.keyboard.press('Escape')
@@ -295,14 +295,14 @@ ${drawer(PART_OF, ':TYPE: node\n:MULTI: false\n:PART_OF: t\n')}`)
     await openSearchNode(page, 'Library', 'Shelf')
     await addClauseButton(page, '+ Place').click()
     const clause = page.locator('.search-clause-row').last()
-    await expect(clause.locator('.search-clause-op-select')).toHaveValue('made-at')
+    await expect(clause.locator('.search-clause-op-select')).toHaveText('made at')
     await clause.locator('.search-clause-nodes .outline-item-add-row').click()
     await expect(page.locator('.picker-search')).toBeFocused()
     await page.keyboard.type('Lisboa')
     await expect(page.locator('.picker-item .suggestion-row-title')).toHaveText(['Lisboa'])
     await page.keyboard.press('Enter')
     expect(await searchResults(page, 'Shelf')).toEqual(['Written in Alvalade'])
-    await clause.locator('.search-clause-op-select').selectOption('not-made-at')
+    await choose(clause.locator('.search-clause-op-select'), 'not made at')
     expect(await searchResults(page, 'Shelf')).not.toContain('Written in Alvalade')
   } finally {
     await ws.close()

@@ -11,6 +11,7 @@ import { present } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 import { editorWithText, rowOf, rowWithText } from './rows.js'
 import { drawer } from '../test-support/org-headings.js'
+import { choose } from './dropdowns.js'
 
 const id = (n: number) => `vo000000-0000-4000-a000-${String(n).padStart(12, '0')}`
 const ERRANDS = id(1)
@@ -203,7 +204,7 @@ test.describe('the page View options in line', () => {
     try {
       await hoist(page, 'Errands')
       await openByButton(page)
-      await page.locator(CARD).locator('select[aria-label="Sort by"]').selectOption('text')
+      await choose(page.locator(CARD).locator('[aria-label="Sort by"]'), 'Text')
       await page.locator(BUTTON).click()
       await expect(page.locator(CARD)).toHaveCount(0)
       const chipLine = page.locator(`${MAIN} .hoist-title-view`)
@@ -230,7 +231,7 @@ test.describe('the page View options in line', () => {
     try {
       await hoist(page, 'Errands')
       await openByButton(page)
-      await page.locator(CARD).locator('select[aria-label="Sort by"]').selectOption('text')
+      await choose(page.locator(CARD).locator('[aria-label="Sort by"]'), 'Text')
       await page.waitForTimeout(400)
       await editorWithText(page, 'Call the plumber').click()
       await expect(page.locator(CARD)).toBeVisible()
@@ -264,7 +265,7 @@ test.describe('the page View options in line', () => {
       const button = page.locator(BUTTON)
       await button.focus()
       await page.keyboard.press('Enter')
-      const sort = page.locator(CARD).locator('select[aria-label="Sort by"]')
+      const sort = page.locator(CARD).locator('[aria-label="Sort by"]')
       await expect(sort).toBeFocused()
       await page.keyboard.press('Escape')
       await expect(page.locator(CARD)).toHaveCount(0)
@@ -366,7 +367,7 @@ test.describe('the page View options in line', () => {
       await page.locator(`${MAIN} .hoist-title`).click({ button: 'right' })
       await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
       await expect(page.locator(CARD)).toBeVisible()
-      await expect(page.locator(CARD).locator('select[aria-label="Sort by"]')).toBeFocused()
+      await expect(page.locator(CARD).locator('[aria-label="Sort by"]')).toBeFocused()
       await page.keyboard.press('Escape')
       await expect(page.locator(CARD)).toHaveCount(0)
 

@@ -5,6 +5,7 @@ import { launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { drawer } from '../test-support/org-headings.js'
 import { addClauseButton, openSearchNode, searchResults } from './search-panel.js'
+import { choose } from './dropdowns.js'
 
 const SEARCH = 'tq000000-0000-4000-a000-000000000001'
 
@@ -30,11 +31,11 @@ test('"Task is open" lists the open tasks, and a ticked one stays until the next
     await expect.poll(() => org(ws.dir)).toContain('{"kind":"task","state":"todo"}')
 
     const clause = page.locator('.search-clause-row').last().locator('.search-clause-op-select')
-    await clause.selectOption({ label: 'is done' })
+    await choose(clause, 'is done')
     expect(await searchResults(page, 'Tasks')).toEqual(['Book the room'])
-    await clause.selectOption({ label: 'is not a task' })
+    await choose(clause, 'is not a task')
     expect(await searchResults(page, 'Tasks')).toEqual(['Notes', 'Project'])
-    await clause.selectOption({ label: 'is open' })
+    await choose(clause, 'is open')
     expect(await searchResults(page, 'Tasks')).toEqual(['Draft the brief', 'Water the plants'])
 
     // Tick one from the list: it stays, struck through, while the user works
@@ -64,7 +65,7 @@ test('ticking writes when it was done, and "Done in the last 7 days" finds it', 
     await expect.poll(() => org(ws.dir)).toMatch(/\*\*\*\* DONE Draft the brief\nCLOSED: \[\d{4}-\d{2}-\d{2} \w{3} \d{2}:\d{2}\]\n/)
 
     await addClauseButton(page, '+ Date').click()
-    await page.locator('.search-clause-row').last().locator('.search-clause-op-select').first().selectOption('done')
+    await choose(page.locator('.search-clause-row').last().locator('.search-clause-op-select').first(), 'Done')
     // Book the room was done before dates were kept: it has none.
     expect(await searchResults(page, 'Tasks')).toEqual(['Draft the brief'])
 

@@ -430,7 +430,8 @@
 }
 
 
-/* Dropdown (D5, a component since D139): `Select` gives every one `.select`. */
+/* Dropdown (D5, a component since D139): `Select`, the native one, and
+   `SelectButton`, which opens the shared picker, give every one `.select`. */
 .select {
   height: 28px;
   padding: 0 var(--space-7) 0 var(--space-4);
@@ -475,6 +476,27 @@
 .select-control > select {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/* A dropdown's button reads its present choice: a long name is cut short
+   inside the room the dropdown has, and the room grows no row. */
+.select-control--button {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.select-control--button > .select {
+  min-width: 40px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Open, it keeps the accent edge while the picker has the focus. */
+.select[aria-expanded='true'] {
+  border-color: var(--accent);
 }
 
 .select-control-chevron {

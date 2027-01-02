@@ -212,7 +212,7 @@ Showing 60 of 2325, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2484, most imported first.
+Showing 60 of 2491, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 157 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 68 files
@@ -241,6 +241,8 @@ Showing 60 of 2484, most imported first.
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
+- `PickerItem` (type) packages/desktop/src/components/picker/PickerPopover.tsx, 14 files
+- `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 14 files
 - `Point` (interface) packages/desktop/src/lib/zoom-pan.ts, 14 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 14 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
@@ -248,8 +250,6 @@ Showing 60 of 2484, most imported first.
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 14 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 14 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 13 files
-- `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
-- `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 12 files

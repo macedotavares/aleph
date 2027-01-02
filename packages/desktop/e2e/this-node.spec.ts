@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { drawer } from '../test-support/org-headings.js'
 import { searchResults } from './search-panel.js'
+import { choose } from './dropdowns.js'
 
 const SEARCH = 'fd200000-0000-4000-a000-000000000099'
 const id = (n: number) => `fd200000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
@@ -32,7 +33,7 @@ test('a Node clause can name this node, the block the search sits under', async 
 
     await page.locator('.search-setup-actions button', { hasText: '+ Node' }).click()
     const clause = page.locator('.search-clause-row').last()
-    await clause.locator('.search-clause-op-select').selectOption('child-of')
+    await choose(clause.locator('.search-clause-op-select'), 'child of')
     await clause.locator('.search-clause-nodes .outline-item-add-row').click()
     await expect(page.locator('.picker-search')).toBeFocused()
     await page.keyboard.type('this')

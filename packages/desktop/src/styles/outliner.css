@@ -6969,6 +6969,20 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   opacity: 0;
 }
 
+/* A short list with no search field: as wide as its rows, up to the picker's
+   width, with the focus on the list, whose highlighted row shows it. */
+.picker-popover--fit {
+  width: max-content;
+  min-width: 120px;
+  max-width: min(380px, calc(100vw - 2 * var(--space-6)));
+  /* Ten rows, the most `PickerSelect` lists without a field, show whole. */
+  max-height: 340px;
+}
+
+.picker-popover--fit .picker-list {
+  outline: none;
+}
+
 .picker-body {
   display: flex;
   flex-direction: column;
@@ -7918,6 +7932,7 @@ button.day-heading-label:hover {
 /* Sort's select and its direction stay together as one control. */
 .view-panel-control {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: var(--space-4);
 }

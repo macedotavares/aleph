@@ -10,6 +10,7 @@ import { lineEndKey } from './line-keys.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
 import { editorWithText, rowOf } from './rows.js'
+import { choicesOf, choose } from './dropdowns.js'
 
 // The app's clock starts on a day of the fixture's year, so its dates read without one (docs/plans/app-clock.md).
 const NOW = '2026-12-20T10:00:00'
@@ -169,11 +170,11 @@ test('View… follows an undo made while it is open', async () => {
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const panel = page.locator('.view-panel')
     const groupBy = panel.getByLabel('Group by')
-    await groupBy.selectOption({ label: 'None' })
+    await choose(groupBy, 'None')
     await expect.poll(() => drawerOf(ws, FRUIT)).not.toContain(':GROUP:')
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => drawerOf(ws, FRUIT)).toContain(':GROUP: field status\n')
-    await expect(groupBy).toHaveValue(STATUS)
+    await expect(groupBy).toHaveText('status')
     // A change after it keeps the group the undo put back.
     await panel.getByRole('radio', { name: 'Hide' }).click()
     await expect.poll(() => drawerOf(ws, FRUIT)).toContain(':FILTER: hide-done\n')
@@ -200,8 +201,7 @@ test('View… names the field a view groups by after the field goes to the trash
     await editorWithText(page, 'Fruit').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const groupBy = page.locator('.view-panel').getByLabel('Group by')
-    await expect(groupBy).toHaveValue(STATUS)
-    await expect(groupBy.locator('option:checked')).toHaveText('status')
+    await expect(groupBy).toHaveText('status')
   } finally {
     await ws.close()
   }
@@ -215,8 +215,8 @@ test("View… offers the fields the list's rows have, and no others", async () =
     await editorWithText(page, 'Fruit').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const sortBy = page.locator('.view-panel').getByLabel('Sort by')
-    await expect(sortBy.locator('option')).toHaveText(['Your order', 'Text', 'Date created', 'Date edited', 'status'])
-    await expect(page.locator('.view-panel').getByLabel('Group by').locator('option')).toHaveText(['None', 'status'])
+    expect(await choicesOf(sortBy)).toEqual(['Your order', 'Text', 'Date created', 'Date edited', 'status'])
+    expect(await choicesOf(page.locator('.view-panel').getByLabel('Group by'))).toEqual(['None', 'status'])
   } finally {
     await ws.close()
   }
@@ -357,7 +357,7 @@ test('a move by hand in a sorted list asks to turn the sort off, and then moves'
     await open(page, CHORES)
     await editorWithText(page, 'Chores').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
-    await page.locator('.view-panel').getByLabel('Sort by').selectOption({ label: 'Text' })
+    await choose(page.locator('.view-panel').getByLabel('Sort by'), 'Text')
     await expect.poll(() => shown(page, CHORES)).toEqual(['Dishes', 'Laundry', 'Shopping'])
     await expect.poll(() => drawerOf(ws, CHORES)).toContain(':SORT: text\n')
     await page.keyboard.press('Escape')
@@ -399,7 +399,7 @@ ${drawer('00000000-0000-0000-0000-000000000003')}`)
     await page.locator('.section-title').hover()
     await expect(button).toHaveCSS('opacity', '1')
     await button.click()
-    await page.locator('.view-panel').getByLabel('Sort by').selectOption({ label: 'Text' })
+    await choose(page.locator('.view-panel').getByLabel('Sort by'), 'Text')
     await expect.poll(top).toEqual(['Apple', 'Fig', 'Pear'])
     await expect.poll(() => drawerOf(ws, HOME)).toContain(':SORT: text\n')
     await page.keyboard.press('Escape')
@@ -564,7 +564,7 @@ test("a sorted list shows its field on each row; Show adds one and takes the sor
     await editorWithText(page, 'Recipes').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const panel = page.locator('.view-panel')
-    await panel.getByLabel('Show a property').selectOption({ label: 'data' })
+    await choose(panel.getByLabel('Show a property'), 'data')
     await expect.poll(() => drawerOf(ws, RECIPES)).toContain(':SHOW: field tempo, field data\n')
     await expect(detailsOf(page, 'Bolo')).toContainText(/^45 · \w+day, 16 October/)
 

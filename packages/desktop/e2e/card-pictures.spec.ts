@@ -14,6 +14,7 @@ import { present } from '@aleph/shared'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { drawer } from '../test-support/org-headings.js'
 import { rowOf } from './rows.js'
+import { choicesOf, choose } from './dropdowns.js'
 
 const TEAM = 'cf000000-0000-4000-a000-000000000001'
 const ANA = 'cf000000-0000-4000-a000-000000000002'
@@ -149,12 +150,12 @@ test("a card shows its node's cover by default, and View… › Picture takes a 
 
     // View… › Picture, under Cards: the cover, the fields holding an image on a row, none.
     await openView(page)
-    await expect(pictureSelect(page)).toHaveValue('cover')
-    await expect(pictureSelect(page).locator('option')).toHaveText(['Cover', 'photo', 'None'])
+    await expect(pictureSelect(page)).toHaveText('Cover')
+    expect(await choicesOf(pictureSelect(page))).toEqual(['Cover', 'photo', 'None'])
     await expect(panel(page).getByRole('switch', { name: 'Fit' })).toHaveAttribute('aria-checked', 'false')
 
     // From the photo field: each card's first image in it, Cy none.
-    await pictureSelect(page).selectOption({ label: 'photo' })
+    await choose(pictureSelect(page), 'photo')
     await expect.poll(() => drawerOf(ws, TEAM)).toContain(':LAYOUT: cards\n:CARD_PICTURE: field photo\n')
     await expect.poll(() => pictureOf(band(page, ANA))).toEqual({ file: 'ana.png', fit: 'cover', opacity: '1', decoded: true })
     await expect.poll(() => pictureOf(band(page, BO))).toEqual({ file: 'bo.png', fit: 'cover', opacity: '1', decoded: true })
@@ -169,7 +170,7 @@ test("a card shows its node's cover by default, and View… › Picture takes a 
     await expect.poll(async () => (await pictureOf(band(page, BO))).fit).toBe('contain')
 
     // None takes every band away, and Fit with it.
-    await pictureSelect(page).selectOption({ label: 'None' })
+    await choose(pictureSelect(page), 'None')
     await expect.poll(() => drawerOf(ws, TEAM)).toContain(':CARD_PICTURE: none\n')
     await expect(main(page).locator('.card-picture')).toHaveCount(0)
     await expect(panel(page).getByRole('switch', { name: 'Fit' })).toHaveCount(0)

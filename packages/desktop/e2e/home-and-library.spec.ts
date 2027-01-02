@@ -13,6 +13,7 @@ import { lineStartKey, lineEndKey } from './line-keys.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
+import { choicesOf } from './dropdowns.js'
 
 const DUNE = 'ab000000-0000-4000-a000-000000000001'
 const PERSON = 'ab000000-0000-4000-a000-000000000002'
@@ -205,9 +206,9 @@ test("the Library's top level shows no drop line and takes no reorder; a node dr
 
     // Sort lists the sorts the Library keeps, and no "Your order".
     await page.locator('.section-title-wrapper .page-view-button').click()
-    const sort = page.locator('.view-panel select[aria-label="Sort by"]')
+    const sort = page.locator('.view-panel [aria-label="Sort by"]')
     await expect(sort).toBeVisible()
-    const options = await sort.locator('option').allTextContents()
+    const options = await choicesOf(sort)
     expect(options).not.toContain('Your order')
     expect(options).toEqual(expect.arrayContaining(['Text', 'Date created', 'Date edited']))
     await page.keyboard.press('Escape')

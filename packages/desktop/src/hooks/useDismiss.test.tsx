@@ -147,6 +147,83 @@ describe('useDismiss', () => {
     expect(first).toHaveBeenCalledTimes(1)
   })
 
+  describe('a popover opened from inside another', () => {
+    /** View… holding a dropdown whose picker is drawn elsewhere, as a portal draws it. */
+    function Nested({ onPanel, onPicker }: { onPanel: () => void; onPicker: () => void }) {
+      const panelRef = useRef<HTMLDivElement>(null)
+      const dropdownRef = useRef<HTMLButtonElement>(null)
+      const [open, setOpen] = useState(false)
+      useDismiss(panelRef, onPanel)
+      return (
+        <>
+          <div ref={panelRef}>
+            <button type="button" ref={dropdownRef} onClick={() => { setOpen((o) => !o) }}>
+              dropdown
+            </button>
+            <p>panel</p>
+          </div>
+          {open && (
+            <Popover
+              label="picker"
+              onDismiss={() => {
+                onPicker()
+                setOpen(false)
+              }}
+              options={{ trigger: dropdownRef }}
+            />
+          )}
+          <p>page</p>
+        </>
+      )
+    }
+
+    function opened() {
+      const onPanel = vi.fn()
+      const onPicker = vi.fn()
+      render(<Nested onPanel={onPanel} onPicker={onPicker} />)
+      press(screen.getByText('dropdown'))
+      return { onPanel, onPicker, picker: () => screen.queryByTestId('picker') }
+    }
+
+    it('leaves the other open, and a press in it is inside the other', () => {
+      const { onPanel, onPicker, picker } = opened()
+      expect(picker()).not.toBeNull()
+      press(screen.getByText('inside picker'))
+      expect(onPanel).not.toHaveBeenCalled()
+      expect(onPicker).not.toHaveBeenCalled()
+    })
+
+    it('closes alone on a press in the other, on its trigger and on Escape', () => {
+      const { onPanel, onPicker, picker } = opened()
+      press(screen.getByText('panel'))
+      expect(picker()).toBeNull()
+      press(screen.getByText('dropdown'))
+      press(screen.getByText('dropdown'))
+      expect(picker()).toBeNull()
+      press(screen.getByText('dropdown'))
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(picker()).toBeNull()
+      expect(onPicker).toHaveBeenCalledTimes(3)
+      expect(onPanel).not.toHaveBeenCalled()
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(onPanel).toHaveBeenCalledTimes(1)
+    })
+
+    it('closes with the other on a press outside both', () => {
+      const { onPanel, onPicker } = opened()
+      press(screen.getByText('page'))
+      expect(onPicker).toHaveBeenCalledTimes(1)
+      expect(onPanel).toHaveBeenCalledTimes(1)
+    })
+
+    it('closes with the other when a popover opens from elsewhere', () => {
+      const { onPanel, onPicker } = opened()
+      render(<Popover label="menu" onDismiss={() => {}} />)
+      expect(onPicker).toHaveBeenCalledTimes(1)
+      expect(onPanel).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('marks the document while one is open, so the drag regions take clicks', () => {
     const { unmount } = render(<Popover label="a" onDismiss={() => {}} />)
     expect(document.documentElement.dataset.popoverOpen).toBe('')

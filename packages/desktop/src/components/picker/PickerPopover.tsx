@@ -1,34 +1,17 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { PortaledAutocomplete } from '../AutocompletePopups.js'
 import { useDismiss } from '../../hooks/useDismiss.js'
 import { useFocusWhenPlaced } from '../../hooks/useFocusWhenPlaced.js'
-import { Icon } from '../Icon.js'
 import { TextInput } from '../buttons/TextInput.js'
 import { NEAR_LABEL, firstActive } from '../../lib/near-rows.js'
-import { pointerMoved } from '../../lib/pointer-moved.js'
+import { stepAround } from '../../lib/keys.js'
+import { PickerRow, type PickerItem } from './PickerRow.js'
 import { EmptyState } from '../EmptyState.js'
+import { useListKeys } from '../../hooks/useListKeys.js'
 import { useHeldPick, type PickKey } from '../../hooks/useHeldPick.js'
 import { afterPause } from '../../lib/typing-pause.js'
 
-export interface PickerItem {
-  id: string
-  /** Plain text, used when `content` is absent and for the accessible name. */
-  label: string
-  /** Richer row content (a breadcrumb, a count). Defaults to `label`. */
-  content?: ReactNode
-  /** Drawn subdued: an option nobody uses yet, a stale chip. */
-  muted?: boolean
-  /** Hover text, saying why an entry is muted. */
-  title?: string
-  /**
-   * Found only as what was typed may have meant: a typo's neighbour, or a
-   * word holding a typed one inside it (S5, docs/plans/s5-one-search.md,
-   * The rule 5). Listed under a label after the rest, and never picked by
-   * Enter alone: ↓ reaches it.
-   */
-  near?: boolean
-}
+export type { PickerItem }
 
 // The one searchable picker (O2, rule §10): a search box over a list, in a
 // portaled popover. Search-clause values, search-clause tags and `move to…`
@@ -38,6 +21,10 @@ export interface PickerItem {
 // The caller owns what the list holds (`load`) and what a pick does
 // (`onPick`). A picker that toggles membership passes `isSelected` so a
 // chosen entry is marked; a picker that acts once closes itself in `onPick`.
+//
+// A short list of fixed choices takes no search field (`search` off,
+// `PickerSelect` decides): the popover is as wide as its rows and the list
+// takes the keys (`useListKeys`).
 export function PickerPopover({
   anchorEl,
   trigger,
@@ -47,6 +34,8 @@ export function PickerPopover({
   isSelected,
   placeholder = 'Search…',
   emptyText = 'No matches.',
+  search = true,
+  startOn,
 }: {
   anchorEl: HTMLElement | null
   /** The control that opened the picker, when one did: it toggles. */
@@ -58,6 +47,10 @@ export function PickerPopover({
   placeholder?: string
   /** What an empty list says, or what it says for the query it answers. */
   emptyText?: string | ((query: string) => string)
+  /** The field over the list; off for a list short enough to read at a glance. */
+  search?: boolean
+  /** The row the keyboard starts on, by its id: a dropdown's present choice. The top one by default. */
+  startOn?: string
 }) {
   const [query, setQuery] = useState('')
   // The list with the query it answers, so its empty text fits it, and an
@@ -68,6 +61,8 @@ export function PickerPopover({
   const surfaceRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const listId = useId()
   // `load` is usually an inline closure; reading it through a ref keeps a
   // parent re-render from refetching.
   const loadRef = useRef(load)
@@ -83,7 +78,8 @@ export function PickerPopover({
           if (cancelled) return
           setItems(next)
           setAnswered(query)
-          setActive(firstActive(next))
+          const start = query === '' ? next.findIndex((item) => item.id === startOn) : -1
+          setActive(start === -1 ? firstActive(next) : start)
         })
       },
       items === null ? 0 : 100,
@@ -110,7 +106,7 @@ export function PickerPopover({
     surface.style.minHeight = `${floorRef.current}px`
   }, [items])
 
-  const focusSearch = useFocusWhenPlaced(inputRef)
+  const takeFocus = useFocusWhenPlaced(search ? inputRef : listRef)
 
   // Keep the keyboard's row in view as it moves through a long list.
   useEffect(() => {
@@ -120,47 +116,55 @@ export function PickerPopover({
 
   const list = items ?? []
 
+  const pickActive = () => {
+    const item = list[active]
+    if (item) onPick(item)
+  }
   const onListKey = (e: PickKey | React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      setActive((i) => (list.length === 0 ? 0 : (i + 1) % list.length))
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setActive((i) => (list.length === 0 ? 0 : i <= 0 ? list.length - 1 : i - 1))
+      setActive((i) => stepAround(i, e.key === 'ArrowDown', list.length))
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      const item = list[active]
-      if (item) onPick(item)
+      pickActive()
     }
   }
+  const onPlainListKey = useListKeys({ labels: list.map((item) => item.label), active, setActive, onListKey, onSpace: pickActive })
   const hold = useHeldPick({ query, behind: answered !== query, onKey: onListKey })
 
   return (
     <PortaledAutocomplete
-      className={items === null ? 'picker-popover is-loading' : 'picker-popover'}
+      className={`picker-popover${search ? '' : ' picker-popover--fit'}${items === null ? ' is-loading' : ''}`}
       anchorEl={anchorEl}
       surfaceRef={surfaceRef}
-      onPlaced={focusSearch}
+      onPlaced={takeFocus}
     >
       <div ref={bodyRef} className="picker-body">
-        <TextInput
-          ref={inputRef}
-          search
-          size="large"
-          clearable
-          type="text"
-          boxClassName="picker-search-box"
-          className="picker-search"
-          value={query}
-          placeholder={placeholder}
-          onChange={(e) => {
-            setQuery(e.target.value)
-          }}
-          onKeyDown={(e) => {
-            if (!hold(e)) onListKey(e)
-          }}
-        />
-        <div className="picker-list overlay-scroll">
+        {search && (
+          <TextInput
+            ref={inputRef}
+            search
+            size="large"
+            clearable
+            type="text"
+            boxClassName="picker-search-box"
+            className="picker-search"
+            value={query}
+            placeholder={placeholder}
+            onChange={(e) => {
+              setQuery(e.target.value)
+            }}
+            onKeyDown={(e) => {
+              if (!hold(e)) onListKey(e)
+            }}
+          />
+        )}
+        <div
+          ref={listRef}
+          className="picker-list overlay-scroll"
+          role="listbox"
+          {...(search ? {} : { tabIndex: -1, 'aria-activedescendant': `${listId}-${active}`, onKeyDown: onPlainListKey })}
+        >
           {items !== null && list.length === 0 && (
             <EmptyState size="list" className="picker-empty">
               {typeof emptyText === 'function' ? emptyText(answered ?? '') : emptyText}
@@ -172,28 +176,19 @@ export function PickerPopover({
             return (
               <Fragment key={item.id}>
                 {label && <div className="global-search-group-label picker-near-label">{NEAR_LABEL}</div>}
-                <button
-                  type="button"
-                  data-picker-index={index}
-                  className={`picker-item${index === active ? ' is-active' : ''}${selected ? ' is-selected' : ''}${item.muted ? ' is-muted' : ''}`}
-                  title={item.title}
-                  aria-selected={selected}
-                  // The pointer highlights a row by moving over it. A row drawn under
-                  // a resting pointer gets a mouseenter and a synthetic move, and
-                  // must not take the highlight from the top match (#1846).
-                  onMouseMove={(e) => {
-                    if (pointerMoved(e)) setActive(index)
+                <PickerRow
+                  id={`${listId}-${index}`}
+                  item={item}
+                  index={index}
+                  active={index === active}
+                  selected={selected}
+                  onActive={() => {
+                    setActive(index)
                   }}
-                  onMouseDown={(e) => {
-                    // Keep focus in the search box, so a toggling picker can
-                    // take several picks in a row.
-                    e.preventDefault()
+                  onPick={() => {
                     onPick(item)
                   }}
-                >
-                  <span className="picker-item-content">{item.content ?? item.label}</span>
-                  {selected && <Icon name="checkmark" size={16} className="picker-item-check" />}
-                </button>
+                />
               </Fragment>
             )
           })}

@@ -52,6 +52,7 @@ import {
   settingRow,
   typedText,
 } from './formula-sales.js'
+import { choicesOf } from './dropdowns.js'
 
 const INVOICE = id(1)
 const TAG = id(10)
@@ -589,7 +590,7 @@ test('Show on a list draws a computed value and a formula value’s result; Sort
     await title.hover()
     await title.locator('.page-view-button').click()
     const panel = page.locator('.page-view-options .view-panel')
-    await expect(panel.getByLabel('Sort by').locator('option')).toHaveText([
+    expect(await choicesOf(panel.getByLabel('Sort by'))).toEqual([
       'Your order',
       'Text',
       'Date created',
@@ -600,7 +601,7 @@ test('Show on a list draws a computed value and a formula value’s result; Sort
       'qty',
       'when',
     ])
-    await expect(panel.getByLabel('Group by').locator('option')).toHaveText(['None', 'amount', 'note', 'price', 'qty', 'when'])
+    expect(await choicesOf(panel.getByLabel('Group by'))).toEqual(['None', 'amount', 'note', 'price', 'qty', 'when'])
     await expect(panel.getByRole('button', { name: 'Stop showing total' })).toBeVisible()
     await page.keyboard.press('Escape')
 

@@ -46,7 +46,7 @@ test("a clause's parts centre on its selects, a tag is a value chip, and a chip'
       { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return [...document.querySelectorAll<HTMLElement>('.date-property-row')].map((row) => {
         const mid = (el: Element) => { const b = el.getBoundingClientRect(); return b.top + b.height / 2 }
         const clause = inPage(row.closest('.search-clause-row, .search-clause'))
-        const select = mid(inPage(clause.querySelector('select')))
+        const select = mid(inPage(clause.querySelector('.select')))
         const parts = [...row.children].filter((el) => el.getBoundingClientRect().height > 0)
         return Math.max(...parts.map((el) => Math.abs(mid(el) - select)))
       }) },
