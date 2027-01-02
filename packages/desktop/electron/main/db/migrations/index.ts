@@ -7,6 +7,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { BASELINE_SCHEMA, BASELINE_VERSION } from '../schema.js'
+import { makeSchema, readMadeSchema } from './made-schema.js'
 import { v2 } from './v2.js'
 import { v3 } from './v3.js'
 import { v4 } from './v4.js'
@@ -175,7 +176,8 @@ export class IndexVersionMismatch extends Error {
 }
 
 /**
- * Create the baseline in an empty index, then run what comes after it. Every
+ * Create the baseline in an empty index, then run what comes after it, or
+ * make at once what that left in this process's first (./made-schema.ts). Every
  * connection that writes the index comes through here, so here it registers
  * the functions the index's triggers call (`../links.ts`), and those a
  * search's statements call (`../query-functions.ts`).
@@ -183,18 +185,35 @@ export class IndexVersionMismatch extends Error {
 export function runMigrations(db: Database): void {
   registerIndexFunctions(db)
   registerQueryFunctions(db)
-  let version = db.pragma('user_version', { simple: true }) as number
+  const version = db.pragma('user_version', { simple: true }) as number
   if (version === 0) {
     const tables = db.prepare("SELECT COUNT(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").pluck().get() as number
     if (tables > 0) throw new IndexVersionMismatch(0)
+    if (made !== null) {
+      const schema = made
+      db.transaction(() => {
+        makeSchema(db, schema)
+        db.pragma(`user_version = ${INDEX_VERSION}`)
+      })()
+      return
+    }
     db.transaction(() => {
       db.exec(BASELINE_SCHEMA)
       db.pragma(`user_version = ${BASELINE_VERSION}`)
     })()
-    version = BASELINE_VERSION
+    migrate(db, BASELINE_VERSION)
+    made = readMadeSchema(db)
+    return
   }
   if (version < BASELINE_VERSION || version > INDEX_VERSION) throw new IndexVersionMismatch(version)
-  for (let v = version; v < INDEX_VERSION; v++) {
+  migrate(db, version)
+}
+
+/** What the first empty index of this process was left with, for the ones after it (./made-schema.ts). */
+let made: ReturnType<typeof readMadeSchema> | null = null
+
+function migrate(db: Database, from: number): void {
+  for (let v = from; v < INDEX_VERSION; v++) {
     db.transaction(() => {
       present(MIGRATIONS[v - BASELINE_VERSION])(db)
       db.pragma(`user_version = ${v + 1}`)

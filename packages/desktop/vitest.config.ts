@@ -40,6 +40,10 @@ export default defineConfig({
         test: {
           name: 'main',
           environment: 'node',
+          // The limit GitHub's run gives each test (.github/workflows/unit.yml). Many cases here work for 2 to 4 s
+          // alone, and a busy Mac doubles that, past vitest's 5 s (backlog #2467). A limit only ends a test that
+          // hangs: how long the app takes is held by the budgets (`pnpm test:budgets`).
+          testTimeout: 60_000,
           // `test-support/`: the harnesses' own helpers (`quit-app.ts`).
           // The quality gates' own tests (`scripts/quality`, docs/plans/code-health.md):
           // their seeded fixtures hold violations on purpose and are no tests.

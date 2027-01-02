@@ -11,7 +11,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 1160, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 292 files
+- `present` (function) packages/shared/src/present.ts, 293 files
 - `now` (function) packages/shared/src/clock.ts, 135 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 114 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 100 files
@@ -147,9 +147,9 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2325, most imported first.
+Showing 60 of 2327, most imported first.
 
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 182 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 183 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 179 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 64 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 19 files
@@ -161,8 +161,8 @@ Showing 60 of 2325, most imported first.
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 15 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 15 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 14 files
+- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 14 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 13 files
-- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 13 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 13 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 12 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
