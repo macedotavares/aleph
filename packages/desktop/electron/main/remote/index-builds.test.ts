@@ -24,12 +24,18 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** What an index holds, and what tells it from a newer copy's. */
+/** What an index holds of the author's, and what tells it from a newer copy's. The anchors every index has carry the time it was made. */
 function held({ image, reads, lists }: IndexBuilt): unknown {
   const { db } = openIndex({ image })
   const tables = ['blocks', 'placements', 'block_tags', 'block_properties', 'block_property_values', 'property_definitions', 'block_links']
-  const rows = tables.map((table) => db.prepare(`SELECT * FROM ${table}`).all())
+  const rows = tables.map((table) =>
+    db
+      .prepare(`SELECT * FROM ${table}`)
+      .all()
+      .filter((row) => JSON.stringify(row).includes('remote:')),
+  )
   db.close()
+  expect(rows[0]).not.toEqual([])
   return { rows, reads, lists }
 }
 
