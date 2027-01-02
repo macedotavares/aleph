@@ -148,6 +148,7 @@ export function touchedBy(commands: readonly Command[], dir: 'undo' | 'redo' = '
       case 'reorderTagProperties':
       case 'reorderPropertyValues':
       case 'rebindPropertyValueRef':
+      case 'rebindValuesBare':
       case 'setDateValue':
       case 'restoreTaskBoxes':
         break

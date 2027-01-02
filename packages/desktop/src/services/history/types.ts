@@ -15,6 +15,7 @@ import type {
   PasteReceipt,
   RelabelReceipt,
   AddedTag,
+  ReplacedTag,
   ClearedTemplateMark,
   FieldAddress,
   SetTagTaskResult,
@@ -166,6 +167,10 @@ export type Command =
   // files (a replace's, backlog #2428): undo takes it off them and redo puts
   // it back, each by the name alone, since the tag gives those rows nothing.
   | { kind: 'putTagName'; blockIds: string[]; tag: string }
+  // Values on rows of shared nodes a replace moved bare, in this person's index
+  // and files (backlog #2441): undo points each at its old node under its old
+  // label and redo at the new, bare, as `putTagName` moves the tag's name.
+  | { kind: 'rebindValuesBare'; values: ReplacedTag['valuesNamed'] }
   // A property definition's own settings — the Type / Multi / Values / Suggest
   // saved rows. Carries both states and applies whichever the direction asks
   // for, like `updateBlock`.
