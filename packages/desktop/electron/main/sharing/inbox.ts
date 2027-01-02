@@ -45,6 +45,8 @@ export interface InboxHost {
   devices: () => readonly PublicKeyHex[]
   home: () => string
   held: () => boolean
+  /** Keeps the instance another computer of this person's named as theirs here too. */
+  hold: (domain: string) => void
   fetch: typeof fetch
   clock: () => number
   wait: Wait
@@ -72,7 +74,7 @@ export class Inbox {
   private readonly arrivals = new Arrivals()
 
   constructor(private readonly host: InboxHost) {
-    const { actor, people, dir, folder, devices, home, held, fetch, clock, wait, note } = host
+    const { actor, people, dir, folder, devices, home, held, hold, fetch, clock, wait, note } = host
     this.deletes = new InboxDeletes({ dir, actor, fetch, clock, note })
     this.reader = new InboxReader({
       actor,
@@ -83,6 +85,7 @@ export class Inbox {
       devices,
       home,
       held,
+      hold,
       fetch,
       clock,
       wait,

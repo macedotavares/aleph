@@ -377,3 +377,66 @@ describe('a request on a computer approved after it was made', () => {
     expect(spies.map((spy) => spy.mock.calls.length)).toEqual([1, 0, 0, 0])
   }, 60_000)
 })
+
+describe('a new computer, where its person never set up their handle', () => {
+  /** The instance Bea is on here. A computer that holds no handle would ask the first one, `aleph.example`, for her. */
+  const ELSEWHERE = 'pub.example'
+
+  beforeEach(async () => {
+    await startWorld()
+    instance = testInstance([
+      { handle: 'ana', person: ana, device: anaDesktop, name: 'Ana Lima' },
+      { handle: 'bea', person: bea, device: beaLaptop, name: 'Bea Sousa', domain: ELSEWHERE },
+    ])
+  })
+  afterEach(endWorld)
+
+  const laptopElsewhere = (): Member => startLaptop({ fetch: instance.fetch, home: ELSEWHERE })
+  const newDesktop = (): Member => startDesktop({ fetch: instance.fetch, held: false })
+
+  it('learns the instance from another computer’s note, and shows what waits there', async () => {
+    const [a, laptop] = [startAna(), laptopElsewhere()]
+    await shareWithBea(a, `@bea@${ELSEWHERE}`)
+    await requestAt(laptop)
+    const reads = instance.count('/inbox/read')
+    const desktop = newDesktop()
+    expect(await readInbox(desktop)).toEqual([])
+    expect([instance.count('/inbox/read'), existsSync(noteFile(desktop.folder, beaDesktop))]).toEqual([reads, false])
+    carryFolder(laptop, desktop)
+    // Nothing asks: the desktop looks at the folder on its own while it knows no instance.
+    await until('the desktop shows the request', async () => (await requestsOf(desktop)).length === 1, 3000)
+    expect((await requestsOf(desktop))[0]).toMatchObject({ node: TRIP, title: 'Trip plan', from: { name: 'Ana Lima' } })
+    await until('the desktop wrote its own note', () => existsSync(noteFile(desktop.folder, beaDesktop)))
+    expect(readNote(desktop.folder, beaDesktop).note.domain).toBe(ELSEWHERE)
+    expect([laptop.notes, desktop.notes]).toEqual([[], []])
+  }, 60_000)
+
+  it('shows a request made after it was approved, which its sender wrapped for it', async () => {
+    const [a, laptop] = [startAna(), laptopElsewhere()]
+    await until('the laptop wrote its note', () => existsSync(noteFile(laptop.folder, beaLaptop)))
+    const desktop = newDesktop()
+    carryFolder(laptop, desktop)
+    await until('the desktop read the inbox', () => existsSync(noteFile(desktop.folder, beaDesktop)))
+    await shareWithBea(a, `@bea@${ELSEWHERE}`)
+    expect(await requestAt(desktop)).toMatchObject({ node: TRIP, title: 'Trip plan' })
+    expect(instance.inbox(bea.key)[0]?.invitation.wraps.map((wrap) => wrap.to)).toContain(beaDesktop.key)
+    expect(desktop.notes).toEqual([])
+  }, 60_000)
+
+  it('learns nothing from another person’s note', async () => {
+    const desktop = newDesktop()
+    plant(desktop.folder, `${caiLaptop.key}.json`, signedBy(caiLaptop, ELSEWHERE))
+    expect(await readInbox(desktop)).toEqual([])
+    // A few looks pass as well.
+    await new Promise((done) => setTimeout(done, 700))
+    expect([instance.asked, existsSync(noteFile(desktop.folder, beaDesktop))]).toEqual([[], false])
+  }, 60_000)
+
+  it('keeps the instance it has, whatever another’s note says', async () => {
+    const desktop = startDesktop({ fetch: instance.fetch, home: ELSEWHERE })
+    plant(desktop.folder, `${beaLaptop.key}.json`, signedBy(beaLaptop, 'other.example'))
+    await until('the desktop wrote its own note', () => existsSync(noteFile(desktop.folder, beaDesktop)))
+    await readInbox(desktop)
+    expect(readNote(desktop.folder, beaDesktop).note.domain).toBe(ELSEWHERE)
+  }, 60_000)
+})

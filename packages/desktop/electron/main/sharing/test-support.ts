@@ -174,6 +174,7 @@ export const nobody = (root: string): SharingDeps['people'] => ({
   dir: join(root, 'app', 'identity'),
   home: () => TEST_INSTANCE,
   held: () => false,
+  hold: () => undefined,
   fetch: noInstance,
 })
 
@@ -311,10 +312,18 @@ export function carryFolder(from: Member, to: Member): void {
   }
 }
 
-/** What the service is given of people: app data under `root`, and the test's instance when one was given, on which this person holds a handle unless told otherwise. */
+/**
+ * What the service is given of people: app data under `root`, and the test's instance when one was given, on which this
+ * person holds a handle unless told otherwise. A computer told otherwise keeps the instance it is given to hold, as the
+ * app does in `instances.json`.
+ */
 function peopleOf(root: string, instance: MemberOptions['instance']): SharingDeps['people'] {
   if (instance === undefined) return nobody(root)
-  return { ...nobody(root), home: () => instance.home ?? TEST_INSTANCE, held: () => instance.held !== false, fetch: instance.fetch }
+  let [home, held] = [instance.home ?? TEST_INSTANCE, instance.held !== false]
+  const hold = (domain: string): void => {
+    ;[home, held] = [domain, true]
+  }
+  return { ...nobody(root), home: () => home, held: () => held, hold, fetch: instance.fetch }
 }
 
 /** `socket` as a computer that hears what `hears` makes of each of its relay's messages: the handler the line sets is wrapped as it is set. */

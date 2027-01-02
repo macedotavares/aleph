@@ -352,7 +352,7 @@ export class SharingService {
   }
 
   private inboxOf(actor: Actor, people: People, attached: () => Attached): Inbox {
-    const { dir, home, held, fetch } = this.deps.people
+    const { dir, home, held, hold, fetch } = this.deps.people
     return new Inbox({
       actor,
       people,
@@ -361,6 +361,7 @@ export class SharingService {
       devices: () => attached().devices,
       home,
       held,
+      hold,
       fetch,
       clock: this.clock,
       wait: this.wait,

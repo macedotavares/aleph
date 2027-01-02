@@ -40,7 +40,8 @@
 // again whenever a note changes, so what it answered is never remembered. The
 // folder is looked at every 15 seconds while an invitation waits for its key
 // or for the person's word, or while this computer knows no instance of a
-// person with others. A look asks the network nothing.
+// person with others, which the same note names: that instance's inbox is read
+// from then on. Any other look asks the network nothing.
 
 import { checkInboxInvitation } from '@aleph/identity'
 import {
@@ -103,6 +104,8 @@ export interface ReaderHost {
   /** This person's instance, and whether they go by a handle there: someone with none has no inbox. */
   home: () => string
   held: () => boolean
+  /** Keeps the instance another computer of this person's named as theirs here too. */
+  hold: (domain: string) => void
   fetch: typeof fetch
   clock: () => number
   wait: Wait
@@ -277,6 +280,7 @@ export class InboxReader {
     // What the person's other computers wrote into the folder since: who is blocked, and what was held back.
     host.people.look()
     if (host.notes.look()) await this.tryUnopened()
+    this.learnHome()
     await this.restore()
     this.held = host.held()
     if (!this.held) {
@@ -370,6 +374,14 @@ export class InboxReader {
     this.lookLater()
   }
 
+  /** A computer that holds no handle takes the instance another of the person's named, once: one it has already stands. True when it took one. */
+  private learnHome(): boolean {
+    const domain = this.host.held() ? null : this.host.notes.domain()
+    if (domain === null) return false
+    this.host.hold(domain)
+    return this.host.held()
+  }
+
   /** The next look at the folder's notes, while something waits for one. */
   private lookLater(): void {
     this.cancelLook?.()
@@ -394,6 +406,7 @@ export class InboxReader {
         await this.pass()
         this.host.changed()
       }
+      if (this.learnHome()) await this.read()
     } catch (error) {
       // why: a key store that can't open now, most likely: the next read tries again.
       this.host.note('inbox-notes', error instanceof Error ? error.name : 'failed')
