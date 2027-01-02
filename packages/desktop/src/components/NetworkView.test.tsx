@@ -221,6 +221,14 @@ describe('Network', () => {
     ).toEqual(['Garden Bea Sousa · can edit · Not in your outline', 'Trip plan Bea Sousa · can edit'])
   })
 
+  it('heads every group with the app’s group label, and folds none with a control of its own', () => {
+    const { container } = render(<NetworkView />)
+    tell({ nodes: [fromBea(1, 'Trip plan'), node(2, 'Reading list')], requests: [request(3, 'Garden')], people: [{ ...BEA, blocked: true }] })
+    const headings = screen.getAllByRole('region').map((region) => [region.firstElementChild?.className, region.firstElementChild?.textContent])
+    expect(headings).toEqual(['Requests', 'With me', 'By me', 'Blocked'].map((title) => ['view-group-label', title]))
+    expect(container.querySelector('[aria-expanded], .disclosure-toggle, details, summary')).toBeNull()
+  })
+
   it('lists a hundred nodes', () => {
     render(<NetworkView />)
     tell({ nodes: Array.from({ length: 100 }, (_, i) => fromBea(i + 1, `Node ${String(i + 1)}`)) })
