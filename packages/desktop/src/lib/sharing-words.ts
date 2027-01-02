@@ -6,7 +6,7 @@ import type { IdentityView, RelayApart, SharingFailure } from '@aleph/shared'
 import { cutName } from './name-words.js'
 
 export const SHARE_SENTENCE =
-  'People you invite see this node and everything under it. Someone who joins by link can edit it, until you choose Can view. They keep a copy if they leave.'
+  'People you invite see this node and everything under it. Someone who joins by an invitation link can edit it, until you choose Can view. They keep a copy if they leave.'
 export const NAME_LABEL = 'Your name, as others see it'
 export const COPY_LABEL = 'Copy invitation link'
 export const COPIED_TOAST = 'Invitation link copied'

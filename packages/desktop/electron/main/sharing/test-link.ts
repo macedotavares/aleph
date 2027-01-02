@@ -120,7 +120,7 @@ function computer(options: Partial<MemberOptions> & Pick<MemberOptions, 'actor'>
   return made
 }
 
-const desktopOf = (options: Partial<MemberOptions> = {}): Member =>
+export const desktopOf = (options: Partial<MemberOptions> = {}): Member =>
   computer({ actor: testActor(ana, anaDesktop, 'Ana Lima', { devices: () => [anaLaptop.key] }), ...options })
 
 /** Ana's trip plan, shared from their desktop. */

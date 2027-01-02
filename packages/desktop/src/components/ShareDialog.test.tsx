@@ -71,7 +71,7 @@ describe('Share…', () => {
     expect(screen.getByRole('alertdialog').textContent).toContain('Share Trip plan')
     expect(
       screen.getByText(
-        'People you invite see this node and everything under it. Someone who joins by link can edit it, until you choose Can view. They keep a copy if they leave.',
+        'People you invite see this node and everything under it. Someone who joins by an invitation link can edit it, until you choose Can view. They keep a copy if they leave.',
       ),
     ).toBeTruthy()
     expect(nameField()).toBe(document.activeElement)

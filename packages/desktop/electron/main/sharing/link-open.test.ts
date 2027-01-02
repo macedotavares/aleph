@@ -6,8 +6,8 @@ import { isRoomOf } from '@aleph/identity'
 import { describe, expect, it } from 'vitest'
 import { ana, cai } from '../../../../relay/src/test-support/parties.js'
 import { live } from './test-endings.js'
-import { again, answers, caiJoins, client, isIn, opened, opensNow, scene, shared, startLinkScene } from './test-link.js'
-import { TRIP, until, type Member } from './test-support.js'
+import { again, answers, caiJoins, client, desktopOf, isIn, opened, opensNow, scene, shared, startLinkScene } from './test-link.js'
+import { TRIP, TRIP_WORKSPACE, until, type Member } from './test-support.js'
 
 startLinkScene()
 
@@ -41,6 +41,13 @@ describe('opening a node to its link', () => {
     expect(details.link).toBe('link-edit')
     expect(details).not.toHaveProperty('linkWaits')
     expect(details).not.toHaveProperty('linkLeft')
+  })
+
+  it('shares a node that isn’t shared yet', async () => {
+    const a = desktopOf({ text: TRIP_WORKSPACE })
+    expect(await link(a)).toEqual({ ok: true, node: TRIP })
+    expect(await opensNow(live(a), 1)).toBe(true)
+    expect((await detailsOf(a)).link).toBe('link-edit')
   })
 
   it('gives one link, which stays the same while what it opens changes', async () => {
@@ -154,5 +161,16 @@ describe('a stop of the sharing', () => {
     scene.reach = () => true
     await again(a)
     await until('the link is closed', async () => (await served()) === 'not-found')
+  })
+
+  it('leaves the link open when the stop is taken back', async () => {
+    const a = await shared()
+    await link(a)
+    expect(await a.service.network({ do: 'stop', node: TRIP, hold: true })).toMatchObject({ ok: true })
+    expect(await a.service.network({ do: 'take-back-stop', node: TRIP })).toMatchObject({ ok: true })
+    await until('the node is back', async () => (await a.service.nodes()).length === 1)
+    await live(a).idle()
+    expect(await opensNow(live(a), 1)).toBe(true)
+    expect((await detailsOf(a)).link).toBe('link-edit')
   })
 })

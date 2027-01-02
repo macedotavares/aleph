@@ -108,6 +108,16 @@ describe('opening a node to its link', () => {
     expect(who().value).toBe('link-edit')
   })
 
+  it('can be used again after a call that threw', async () => {
+    fakeSharing()
+    vi.stubGlobal('aleph', { ...window.aleph, sharingNetwork: () => Promise.reject(new Error('refused')) })
+    await show(shareTrip)
+    await choose('link-edit')
+    await press('Share')
+    expect(screen.getByRole('alert').textContent).not.toBe('')
+    expect(button('Share').hasAttribute('disabled')).toBe(false)
+  })
+
   it('asks for a handle where the person holds none', async () => {
     const heard: PublishOpen[] = []
     const stop = onPublishOpen((next) => heard.push(next))

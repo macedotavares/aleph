@@ -6,10 +6,16 @@
 // The link is a secret: it is asked for at the press that copies or opens it, and held nowhere in a window.
 
 import { useState } from 'react'
-import type { LinkSetting, LinkWait, NetworkAnswer, NodeAudience, NodeMember, SharedNodeDetails } from '@aleph/shared'
+import type { LinkSetting, LinkWait, NetworkAction, NetworkAnswer, NodeAudience, NodeMember, SharedNodeDetails } from '@aleph/shared'
 import { fullHandle, networkFailure } from '../lib/network-words.js'
 import { shareIpc } from '../lib/shared-ipc.js'
 import { NO_NAME } from '../lib/sharing-words.js'
+
+const asked = (action: NetworkAction): Promise<NetworkAnswer> =>
+  shareIpc.network(action).catch((): NetworkAnswer => {
+    // why: a call the main process threw at reads as one it refused, so the window says so and can be used again.
+    return { ok: false, reason: 'failed' }
+  })
 
 const nameOf = (one: Pick<NodeMember, 'name' | 'handle' | 'domain'>): string => one.name ?? fullHandle(one) ?? NO_NAME
 
@@ -57,7 +63,7 @@ export function useShareLink(nodeId: string, node: SharedNodeDetails | null): Sh
     waits: node?.linkWaits ?? null,
     commit: async (to) => {
       const keep = came.filter(({ stays }) => stays || to === 'link-edit').map(({ person }) => person)
-      const answer = await shareIpc.network({ do: 'link', node: nodeId, to, keep, ...(reset ? { reset: true as const } : {}) })
+      const answer = await asked({ do: 'link', node: nodeId, to, keep, ...(reset ? { reset: true as const } : {}) })
       if (answer.ok) setReset(false)
       return answer
     },
@@ -66,7 +72,7 @@ export function useShareLink(nodeId: string, node: SharedNodeDetails | null): Sh
 
 /** The node's link, for the press that copies or opens it, or why there is none. */
 export async function readLink(nodeId: string): Promise<{ link: string } | { failure: string }> {
-  const answer = await shareIpc.network({ do: 'copy-link', node: nodeId })
+  const answer = await asked({ do: 'copy-link', node: nodeId })
   if (!answer.ok) return { failure: networkFailure(answer.reason) }
   return answer.link === undefined ? { failure: networkFailure('failed') } : { link: answer.link }
 }

@@ -157,11 +157,24 @@ const sharingRows = (value: unknown): string | null =>
 const sharingKey = (value: unknown, what: string): string | null => (isText(value) && /^[0-9a-f]{64}$/.test(value) ? null : `${what} is named by its key`)
 const sharingInvitation = (value: unknown): string | null => (isText(value) && /^[0-9a-f]{32}$/.test(value) ? null : 'An invitation is named by its id')
 
+/** The most people of a node one call names. */
+const SHARING_PEOPLE_LIMIT = 10_000
+const linkReset = (value: unknown): string | null => (value === undefined || value === true ? null : 'A link is reset or stays')
+
+/** Who a node's private link lets in, and who stays of those who came by it. */
+function linkAction({ node, to, keep, reset }: Record<string, unknown>): string | null {
+  if (to !== 'people' && to !== 'link-view' && to !== 'link-edit') return 'A link lets nobody in, lets people view or lets them edit'
+  const people = Array.isArray(keep) && keep.length <= SHARING_PEOPLE_LIMIT && keep.every((person) => sharingKey(person, 'A person') === null)
+  return sharedNodeId(node) ?? (people ? null : 'Those who stay are named by their keys') ?? linkReset(reset)
+}
+
+const ENDING: ReadonlySet<unknown> = new Set(['remove', 'leave', 'stop'])
+
 /** What ends a node's sharing: someone taken out, this person leaving, or the owner's stop, with or without the Trash. */
 function endingAction(action: Record<string, unknown>): string | null {
   const node = sharedNodeId(action['node'])
   if (node !== null || action['do'] === 'leave') return node
-  if (action['do'] === 'remove') return sharingKey(action['person'], 'A person')
+  if (action['do'] === 'remove') return sharingKey(action['person'], 'A person') ?? linkReset(action['reset'])
   if (action['trash'] !== undefined && typeof action['trash'] !== 'boolean') return 'A node goes to the Trash or stays'
   return action['hold'] === undefined || typeof action['hold'] === 'boolean' ? null : 'A stop waits for its notice or goes at once'
 }
@@ -189,16 +202,15 @@ function networkAction(value: unknown): string | null {
       return sharingKey(action['person'], 'A person')
     case 'look':
       return null
+    case 'link':
+      return linkAction(action)
+    case 'copy-link':
     case 'told':
     case 'release-stop':
     case 'take-back-stop':
       return sharedNodeId(action['node'])
-    case 'remove':
-    case 'leave':
-    case 'stop':
-      return endingAction(action)
     default:
-      return 'That is nothing the network does'
+      return ENDING.has(action['do']) ? endingAction(action) : 'That is nothing the network does'
   }
 }
 
