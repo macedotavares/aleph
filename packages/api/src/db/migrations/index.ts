@@ -68,7 +68,7 @@ CREATE INDEX inbox_waits_until ON inbox_waits(until);
 `)
 }
 
-export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [addInbox, addInboxWaits, addNodeReleases, addTakedowns]
+export const MIGRATIONS: ReadonlyArray<(db: DatabaseSync) => void> = [addInbox, addInboxWaits, addNodeReleases, addTakedowns, addOperator]
 
 /** The version a database has once every migration has run. */
 export const DATABASE_VERSION = BASELINE_VERSION + MIGRATIONS.length
@@ -121,6 +121,40 @@ CREATE TABLE taken_down (
   FOREIGN KEY (author, node) REFERENCES takedowns(author, node) ON DELETE CASCADE
 ) STRICT;
 CREATE INDEX taken_down_node ON taken_down(author, node);
+`)
+}
+
+/**
+ * Version 6, the instance's operator (docs/plans/operator.md): the person whose signed orders the
+ * instance takes, the SHA-256 of the code that makes someone the operator while one waits to be used,
+ * each rule the operator set, by its name, and the keys the operator listed: those who may take a
+ * handle, those who may open rooms on the relay, and those barred. `operator` and `operator_code` hold one row at most.
+ */
+function addOperator(db: DatabaseSync): void {
+  db.exec(`
+CREATE TABLE operator (
+  one        INTEGER PRIMARY KEY CHECK (one = 1),
+  person     TEXT NOT NULL,
+  claimed_at TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE operator_code (
+  one     INTEGER PRIMARY KEY CHECK (one = 1),
+  digest  TEXT NOT NULL,
+  made_at TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE rules (
+  name  TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE listed_keys (
+  list     TEXT NOT NULL CHECK (list IN ('handles', 'rooms', 'barred')),
+  key      TEXT NOT NULL,
+  added_at TEXT NOT NULL,
+  PRIMARY KEY (list, key)
+) STRICT;
 `)
 }
 
