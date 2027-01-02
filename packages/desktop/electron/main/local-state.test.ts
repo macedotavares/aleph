@@ -186,6 +186,32 @@ describe('the rows moved out of a shared node through a rebuild', () => {
   })
 })
 
+// The Trash's entries from a node someone else shared that wait for its rows (#2287, v86): no file holds them.
+describe('the entries of a shared node that wait, through a rebuild', () => {
+  const ENTRY = { node_id: 'id-trip', root_id: 'id-pack', entry: '{"taken":{"root":"id-pack","tables":[]},"trash":[]}' }
+  const rows = (of: Database) => of.prepare('SELECT * FROM shared_trash_waiting').all()
+
+  it('are read from the old index, written into the one built and carried into the one swapped in', () => {
+    db.prepare('INSERT INTO shared_trash_waiting (node_id, root_id, entry) VALUES (@node_id, @root_id, @entry)').run(ENTRY)
+    expect(readLocalState(db)?.theirTrash).toEqual([ENTRY])
+    buildIndex(root, 'built.db', '', () => undefined, { ...NO_LOCAL_STATE, theirTrash: [ENTRY] })
+    const built = openDatabase(root, 'built.db')
+    try {
+      expect(rows(built)).toEqual([ENTRY])
+      built.exec('DELETE FROM shared_trash_waiting')
+      carryLocalState(built, db)
+      expect(rows(built)).toEqual([ENTRY])
+    } finally {
+      built.close()
+    }
+  })
+
+  it('are none from an index made before them (v86)', () => {
+    db.exec('DROP TABLE shared_trash_waiting')
+    expect(readLocalState(db)?.theirTrash).toEqual([])
+  })
+})
+
 describe('what a rebuild names for the shared record (#2031)', () => {
   it('readLocalState names the blocks the index holds and whether it held an edit the files lack', () => {
     block(db, 'id-home')
