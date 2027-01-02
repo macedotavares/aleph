@@ -157,19 +157,20 @@ export function askSharedPlaces(ctx: Db, placementIds: readonly string[]): void 
 }
 
 /**
- * Refuse a write of the text of a shared block a member can only view, and
- * one that would change the block's type with its text: `type` is the type
- * the write gives it.
+ * Refuse a write of the text of the Shared node, and of a shared block a
+ * member can only view (or one marked `ended`). A member who can edit writes
+ * any text in a shared row, whatever it holds: links and mentions travel with
+ * the text (docs/plans/shared-node.md, D41), so a text that gains or loses a
+ * link, a date or a number, which changes the content kind the index derives
+ * from it (`blocks.type`), is a change to text like any other (#2457). A
+ * change of the row's own kind is no text: `setBlockKind` refuses it in a
+ * shared row (`assertNotShared`) before any text that goes with it is written.
  */
-export function assertSharedTextMayChange(ctx: Db, id: string, type: string | null): void {
+export function assertSharedTextMayChange(ctx: Db, id: string): void {
   const { db } = ctx
   if (lifted(db) || !sharesAny(db)) return
   if (id === SHARED_BLOCK_ID) refuse(db)
-  const lock = sharedLockOf(db, id)
-  if (lock === null) return
-  if (lock === 'none') refuse(db, id)
-  const was = statement(db, 'SELECT type FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null | undefined
-  if ((was ?? null) !== type) refuse(db, id)
+  if (sharedLockOf(db, id) === 'none') refuse(db, id)
 }
 
 /** Refuse a change to the field row `fieldId` (a `block_properties` row) of a shared block. */
