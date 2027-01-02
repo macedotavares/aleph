@@ -199,14 +199,17 @@ describe('a stop while a release is being made', () => {
       decide(live(a), linkView(live(a), link))
       await until('the instance has the release', async () => numberOf(await read(live(a), link)) === 1)
       await live(a).idle()
+      expect(notes.made).toBe(made + (reset ? 0 : 1))
       await a.service.stop()
       const sig = (await there())?.answer.sig
+      const sent = new Set(scene.sent)
       scene.lost = () => false
       const next = l ?? (await again(a, { publicNodes: notes }))
       l?.online()
       await settled(next, 1, link)
       expect((await there())?.answer.sig).toBe(sig)
-      expect(notes.made).toBe(made + (reset ? 0 : 1))
+      // The next start reads the node too, to compare it with the release, so what was sent is what counts.
+      expect(new Set(scene.sent)).toEqual(sent)
     })
   }
 })
