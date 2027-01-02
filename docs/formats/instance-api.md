@@ -33,8 +33,8 @@ domain is `aleph.example`, with its clock at `2026-12-24T12:00:00Z`.
 
 ## The routes
 
-There are nineteen JSON routes and two that answer a browser. The public
-description of the nineteen is [instance-api.json](instance-api.json), an OpenAPI
+There are twenty-one JSON routes and two that answer a browser. The public
+description of the twenty-one is [instance-api.json](instance-api.json), an OpenAPI
 3.1 document that the instance also serves at `/v1/openapi.json`. It is made
 from the schemas in the code, and a test fails when the committed copy differs.
 Some rules can't be said in JSON Schema (a name's rules, that a number is an
@@ -68,6 +68,8 @@ query member the route doesn't know is ignored. A route that takes a body needs
 | `readInbox`        | `POST /v1/people/{person}/inbox/read`                   | Serves a person's inbox to that person.                                                  |
 | `waitInbox`        | `POST /v1/people/{person}/inbox/wait?after=`            | Answers that person the moment their inbox changes, or after a while.                    |
 | `deleteInvitation` | `POST /v1/people/{person}/inbox/{from}/{room}/delete`   | Deletes one invitation from an inbox.                                                    |
+| `claimInstance`    | `POST /v1/operator/claim`                               | Makes the person who signed it the operator, with the code the instance printed.         |
+| `orderInstance`    | `POST /v1/operator/orders`                              | Does one order of the operator, and answers the rules and lists.                         |
 
 In the examples below, `<row>` stands for the id of Ana's row "Book the ferry",
 `019b4f2a-7c00-7000-8000-000000000001`, and `<ana>` stands for her own
@@ -311,6 +313,31 @@ invitation the inbox doesn't hold.
 POST /v1/people/<ana>/inbox/<bea>/<shop>/delete
 {"delete":{ … },"sig":"…","signer":{ … }}
 200 {"result":"deleted"}
+```
+
+### `claimInstance`
+
+The body is a signed claim (The operator, below). The answer is the same as an
+order's.
+
+```
+POST /v1/operator/claim
+{"operator_claim":{ … },"sig":"…","signer":{ … }}
+200 {"rules":{"handles":"listed","rooms":"listed","blocks_per_author":100000,
+     "bytes_per_author":536870912,"rooms_per_person":100},
+     "lists":{"handles":[{"subject":"<ana>","added_at":"2026-12-24T12:00:00Z","name":"ana"}],
+     "rooms":[],"barred":[]}}
+```
+
+### `orderInstance`
+
+The body is a signed order (The operator, below). `name` is there in the answer
+when the key holds a handle here.
+
+```
+POST /v1/operator/orders
+{"operator_order":{ … "order":{"do":"set","rule":"handles","value":"open"} … },"sig":"…","signer":{ … }}
+200 {"rules":{"handles":"open", … },"lists":{ … }}
 ```
 
 ### `leave`
@@ -558,11 +585,13 @@ the path's name (`address-mismatch`); `claim.domain` equals the instance's domai
 
 1. The name is on the instance's reserved list: `name-reserved`.
 2. Another key holds or held the name: `name-taken`.
-3. The author has never been registered. Under `listed` registration their key
-   must be one the operator listed, or the answer is `registration-closed`. Under
-   `open`, any key may claim. A registered author stays registered.
-4. The author has left before: `claimed_at` must be later than their release's
-   `released_at` (`stale`).
+3. The author has no name here now: they never had one, they left, or the operator
+   let go of it. Under `listed` registration their key must be one the operator
+   listed, or the answer is `registration-closed`. Under `open`, any key may claim.
+   Someone who has a name may rename it whatever the list says.
+4. The author has left before, or the operator let go of their name: `claimed_at`
+   must be later than their release's `released_at`, or than the moment the
+   operator's order noted (`stale`).
 5. The name is the one the author goes by: the answer is `unchanged`, and a claim
    with a later `claimed_at` replaces the stored one.
 6. Otherwise, when the author has a current name, `claimed_at` must be later than
@@ -842,12 +871,12 @@ computer as a reader: the read that follows it does.
 
 **The answer.** The instance compares the mark with `after`:
 
-| What it finds                                    | When it answers                       | Answer                             |
-| ------------------------------------------------ | ------------------------------------- | ---------------------------------- |
-| no `after`, or a mark other than `after`         | At once.                              | `{"result":"changed","mark":<m>}`  |
-| the mark is `after`, and it changes in the wait  | Within a second of the change.        | `{"result":"changed","mark":<m>}`  |
-| the mark is `after` for the whole wait           | Once the wait's time is up.           | `{"result":"quiet","mark":<m>}`    |
-| the person already holds the most waits          | At once, holding nothing.             | 403 `over-quota`                   |
+| What it finds                                   | When it answers                | Answer                            |
+| ----------------------------------------------- | ------------------------------ | --------------------------------- |
+| no `after`, or a mark other than `after`        | At once.                       | `{"result":"changed","mark":<m>}` |
+| the mark is `after`, and it changes in the wait | Within a second of the change. | `{"result":"changed","mark":<m>}` |
+| the mark is `after` for the whole wait          | Once the wait's time is up.    | `{"result":"quiet","mark":<m>}`   |
+| the person already holds the most waits         | At once, holding nothing.      | 403 `over-quota`                  |
 
 `<m>` is the mark as the instance read it when it answered. The answer carries
 no invitation. A computer told `changed` reads the inbox with `readInbox`, which
@@ -1063,9 +1092,9 @@ such person in the Share window.
 
 ### A barred key
 
-An operator bars a key by listing it in `ALEPH_BARRED_KEYS`. From the next start
-the instance answers `barred` to every invitation that key sends, and at that
-start it deletes the invitations the key left before. The bar is on leaving
+An operator bars a key by an order, `list` on `barred` (The operator, below). From
+the next request the instance answers `barred` to every invitation that key
+sends, and the order deletes the invitations the key left before. The bar is on leaving
 invitations alone: a barred key that has a name here keeps its name, its blocks
 and its own inbox. The operator finds a sender's key, with the handle and the
 domain it stated, in the `inbox` table of `instance.db`
@@ -1077,6 +1106,54 @@ a new key for every invitation, which is the work of the rate limit at the proxy
 and of the person's Aleph, which shows a request from someone new apart and lets
 the person block its sender.
 
+## The operator
+
+An instance has one operator at most: the person who looks after it, known by
+their key. They change who may take a handle, who may open a room in the relay,
+whom no inbox here hears from and three limits, while the instance runs.
+
+Nobody runs a new instance. While that is so it prints a code in its log at each
+start, 32 lowercase hex characters made of 128 random bits, and keeps only its
+SHA-256. `claim-code`, typed on the server, makes another at any time, and a new
+code replaces the one before it. A claim that holds the code makes its person the
+operator in the place of any other, puts their key on the list for `handles`,
+keeps the statement of the device that signed it and uses the code up, in one
+transaction. Whoever can read the server's log or type on the server can
+therefore become the operator, and nobody else can.
+
+| Document                 | Purpose          | Body                                                              | Who may sign            |
+| ------------------------ | ---------------- | ----------------------------------------------------------------- | ----------------------- |
+| Claim of an instance     | `operator-claim` | `operator_claim`: `{ v, domain, person, code, asked_at, nonce }`  | A computer of `person`. |
+| An order to the instance | `operator-order` | `operator_order`: `{ v, domain, person, order, asked_at, nonce }` | A computer of `person`. |
+
+Both are requests like those of the inbox (The two requests, above), with the
+same check and the same five minutes around the clock. After the clock, and in
+one transaction with what it changes, a claim's code must be the one that waits
+(`wrong-code`). An order's `person` must be the operator (`not-operator`), and
+the instance must not have done this order before (`replayed`). A copy of a claim
+is of no use, because its code is used up.
+
+An `order` is one of these:
+
+| Order                                                | What it does                                                                                                                                           |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `{ "do": "read" }`                                   | Changes nothing.                                                                                                                                       |
+| `{ "do": "set", "rule", "value" }`                   | Sets a rule. `handles` and `rooms` take `listed` or `open`. `blocks_per_author`, `bytes_per_author` and `rooms_per_person` take a whole number from 1. |
+| `{ "do": "list", "list", "subject" }`, or `"unlist"` | Puts the key `subject` on `handles`, `rooms` or `barred`, or takes it off. Doing it twice changes nothing the second time.                             |
+| `{ "do": "free-name", "name" }`                      | Lets someone else take a handle, below.                                                                                                                |
+
+Each answers the rules and the three lists as they then stand, so an app needs no
+second request. A key taken off `handles` keeps the handle it holds. A lower
+limit deletes nothing: it refuses the next write that would pass it.
+
+`free-name` answers `not-found` for a name nobody took, and `conflict` while the
+person who goes by it has a block published here, whose addresses hang from the
+name. Otherwise the name goes back to being one nobody took. When it was the name
+they went by, their profile and inbox go with it, they no longer have a name
+here, and a claim of theirs signed before that moment, or before the freed claim
+itself when that was dated later, is refused as `stale`. Anyone can read an old
+claim from the instance, so without this rule anyone could send it again.
+
 ## Errors
 
 Every answer that isn't a success is `{ "error": { "code", "message" } }`. The
@@ -1087,42 +1164,44 @@ one of them, and names the list and the place in it
 `withheld` comes with `removal`, `unpublished` with `tombstone` and `released`
 with `release`, so a reader can verify why.
 
-| Status | Code                     | Message                                                                                              |
-| ------ | ------------------------ | ---------------------------------------------------------------------------------------------------- |
-| 400    | `malformed`              | The request or a document in it doesn't have the documented shape.                                   |
-| 400    | `unknown-version`        | The document's version is one this instance doesn't know.                                            |
-| 400    | `address-mismatch`       | The document names another address than the URL.                                                     |
-| 400    | `wrong-domain`           | The document was made for another instance.                                                          |
-| 403    | `bad-statement`          | The device's statement doesn't verify.                                                               |
-| 403    | `wrong-device`           | The statement vouches for another device.                                                            |
-| 403    | `bad-signature`          | The signature doesn't verify.                                                                        |
-| 403    | `removed`                | The device that signed this was removed by its person.                                               |
-| 403    | `no-grant`               | The signer isn't the author and carries no grant.                                                    |
-| 403    | `bad-grant`              | The grant doesn't let this signer publish for this author.                                           |
-| 403    | `wrong-author`           | Only a device of the author's own key may sign this.                                                 |
-| 403    | `wrong-person`           | The device that signed this belongs to another person than the document needs.                       |
-| 403    | `barred`                 | This instance's operator has barred the sender's key.                                                |
-| 403    | `inbox-full`             | The inbox holds the most invitations it may.                                                         |
-| 403    | `not-registered`         | The author or person has no name on this instance.                                                   |
-| 403    | `registration-closed`    | This instance gives names only to keys its operator listed.                                          |
+| Status | Code                     | Message                                                                                                     |
+| ------ | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| 400    | `malformed`              | The request or a document in it doesn't have the documented shape.                                          |
+| 400    | `unknown-version`        | The document's version is one this instance doesn't know.                                                   |
+| 400    | `address-mismatch`       | The document names another address than the URL.                                                            |
+| 400    | `wrong-domain`           | The document was made for another instance.                                                                 |
+| 403    | `bad-statement`          | The device's statement doesn't verify.                                                                      |
+| 403    | `wrong-device`           | The statement vouches for another device.                                                                   |
+| 403    | `bad-signature`          | The signature doesn't verify.                                                                               |
+| 403    | `removed`                | The device that signed this was removed by its person.                                                      |
+| 403    | `no-grant`               | The signer isn't the author and carries no grant.                                                           |
+| 403    | `bad-grant`              | The grant doesn't let this signer publish for this author.                                                  |
+| 403    | `wrong-author`           | Only a device of the author's own key may sign this.                                                        |
+| 403    | `wrong-person`           | The device that signed this belongs to another person than the document needs.                              |
+| 403    | `barred`                 | This instance's operator has barred the sender's key.                                                       |
+| 403    | `inbox-full`             | The inbox holds the most invitations it may.                                                                |
+| 403    | `not-registered`         | The author or person has no name on this instance.                                                          |
+| 403    | `registration-closed`    | This instance gives names only to keys its operator listed.                                                 |
+| 403    | `not-operator`           | Only this instance's operator may order that.                                                               |
+| 403    | `wrong-code`             | That isn't the code this instance waits for.                                                                |
 | 403    | `over-quota`             | A limit this instance sets for one key is reached: addresses, bytes, names, removals, invitations or waits. |
-| 403    | `name-reserved`          | This name is reserved on this instance.                                                              |
-| 403    | `too-many-names`         | The author already holds the most names an author may hold here.                                     |
-| 404    | `not-found`              | Nothing is at this address.                                                                          |
-| 405    | `method-not-allowed`     | This address doesn't answer this method.                                                             |
-| 409    | `stale`                  | The instance holds something signed later, or at the same time, at this address.                     |
-| 409    | `conflict`               | The instance holds another version signed at the same second.                                        |
-| 409    | `name-taken`             | The name belongs to another key.                                                                     |
-| 409    | `withheld`               | The block is held and can't be served, because the device that signed it was removed.                |
-| 409    | `replayed`               | The instance has answered this request before.                                                       |
-| 410    | `unpublished`            | The block was unpublished.                                                                           |
-| 410    | `released`               | The author has left this instance.                                                                   |
-| 413    | `too-large`              | The request or a document in it is over this instance's limit.                                       |
-| 415    | `unsupported-media-type` | The body must be JSON, sent as application/json.                                                     |
-| 422    | `ahead-of-clock`         | The document's time is more than five minutes ahead of this instance's clock.                        |
-| 422    | `expired`                | The request's time is more than five minutes behind this instance's clock.                           |
-| 500    | `internal`               | The instance failed. The fault is on its side.                                                       |
-| 503    | `unavailable`            | The instance can't answer at the moment.                                                             |
+| 403    | `name-reserved`          | This name is reserved on this instance.                                                                     |
+| 403    | `too-many-names`         | The author already holds the most names an author may hold here.                                            |
+| 404    | `not-found`              | Nothing is at this address.                                                                                 |
+| 405    | `method-not-allowed`     | This address doesn't answer this method.                                                                    |
+| 409    | `stale`                  | The instance holds something signed later, or at the same time, at this address.                            |
+| 409    | `conflict`               | The instance holds another version signed at the same second.                                               |
+| 409    | `name-taken`             | The name belongs to another key.                                                                            |
+| 409    | `withheld`               | The block is held and can't be served, because the device that signed it was removed.                       |
+| 409    | `replayed`               | The instance has answered this request before.                                                              |
+| 410    | `unpublished`            | The block was unpublished.                                                                                  |
+| 410    | `released`               | The author has left this instance.                                                                          |
+| 413    | `too-large`              | The request or a document in it is over this instance's limit.                                              |
+| 415    | `unsupported-media-type` | The body must be JSON, sent as application/json.                                                            |
+| 422    | `ahead-of-clock`         | The document's time is more than five minutes ahead of this instance's clock.                               |
+| 422    | `expired`                | The request's time is more than five minutes behind this instance's clock.                                  |
+| 500    | `internal`               | The instance failed. The fault is on its side.                                                              |
+| 503    | `unavailable`            | The instance can't answer at the moment.                                                                    |
 
 Every route can also answer `malformed`, `not-found`, `method-not-allowed`,
 `unsupported-media-type`, `too-large`, `internal` and `unavailable`. The OpenAPI
@@ -1209,14 +1288,15 @@ any other link to a block shows its label as text.
 `packages/shared/fixtures/instance-vectors.json` holds 26 cases of the three
 documents, 9 tombstones, 11 claims and 6 releases, and 17 cases of the inbox's
 two requests, 9 requests to read (`inbox_reads`) and 8 to delete
-(`inbox_deletes`), all made with the parties of `signed-block-vectors.json`. Every claim is made for `aleph.example` at
+(`inbox_deletes`), and 19 of the operator's, 7 claims (`operator_claims`) and 12
+orders (`operator_orders`), all made with the parties of `signed-block-vectors.json`. Every claim is made for `aleph.example` at
 `2026-12-23T10:00:00Z`, every request to unpublish is signed at
 `2026-12-23T11:00:00Z`, every release at `2026-12-24T09:00:00Z` and every request
 about an inbox at `2026-12-24T11:59:30Z`. Each case
 holds `name`, `says`, `signed`, `removals` and `expect`. A case that passes also
 holds `author`, `signer`, `fingerprint`, `canonical_hex`, which is the body's
 canonical JSON, and `signing_hex`, which is the exact bytes its signature covers.
-The cases hold every reason of the five checks. In a case of a request, `author`
+The cases hold every reason of the seven checks. In a case of a request, `author`
 is the person whose inbox it is and `signer` the person whose computer signed,
 which differ when a sender takes an invitation back.
 

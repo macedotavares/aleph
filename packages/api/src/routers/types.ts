@@ -3,6 +3,7 @@
 import type { makeBlockTree } from '../services/block-tree.js'
 import type { makeHandles } from '../services/handles.js'
 import type { makeInbox } from '../services/inbox.js'
+import type { makeOperator } from '../services/operator.js'
 import type { makePublishedBlocks } from '../services/published-blocks.js'
 import type { Signers } from '../services/signers.js'
 
@@ -12,6 +13,7 @@ export interface Services {
   blocks: ReturnType<typeof makePublishedBlocks>
   tree: ReturnType<typeof makeBlockTree>
   inbox: ReturnType<typeof makeInbox>
+  operator: ReturnType<typeof makeOperator>
   signers: Signers
   clock: () => number
 }

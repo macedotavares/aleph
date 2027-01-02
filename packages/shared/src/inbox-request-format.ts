@@ -9,8 +9,8 @@ import { DOMAIN } from './instance-format.js'
 import { HEX_64, matches, signedDocumentProblems, type Obj } from './signed-shape.js'
 import { timeOf } from './stamp.js'
 
-/** What every request about an inbox names: the instance, the inbox, when it was signed and its nonce. */
-function askedProblems(body: Obj, member: string, out: string[]): void {
+/** What every request names: the instance, whose inbox it is about or who asks, when it was signed and its nonce. */
+export function askedProblems(body: Obj, member: string, out: string[]): void {
   if (!matches(body['domain'], DOMAIN)) out.push(`${member}.domain is not a domain such as aleph.example`)
   if (!matches(body['person'], HEX_64)) out.push(`${member}.person is not 64 lowercase hex characters`)
   if (timeOf(body['asked_at']) === null) out.push(`${member}.asked_at is not a time such as 2026-12-23T10:15:00Z`)
