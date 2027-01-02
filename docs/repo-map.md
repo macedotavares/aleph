@@ -13,7 +13,7 @@ Showing 50 of 1439, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 303 files
 - `now` (function) packages/shared/src/clock.ts, 142 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 138 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 139 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 117 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 110 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 92 files
@@ -284,7 +284,7 @@ Showing 60 of 2836, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2826, most imported first.
+Showing 60 of 2830, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 164 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 79 files
@@ -327,7 +327,7 @@ Showing 60 of 2826, most imported first.
 - `AppView` (type) packages/desktop/src/contexts/view-places.ts, 13 files
 - `Command` (type) packages/desktop/src/services/history/types.ts, 13 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 13 files
-- `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
+- `PickerItem` (type) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 13 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 12 files

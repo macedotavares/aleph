@@ -21,6 +21,13 @@ export function typesCharacter(e: { key: string; metaKey: boolean; ctrlKey: bool
   return e.key.length === 1 && !e.metaKey && !e.ctrlKey && (IS_MAC || !e.altKey)
 }
 
+/** A picker's arrows, which go round: the row after `index`, or before it, of `count`. From -1, none highlighted, ↓ takes the first and ↑ the last. */
+export function stepAround(index: number, down: boolean, count: number): number {
+  if (count === 0) return 0
+  if (down) return (index + 1) % count
+  return index <= 0 ? count - 1 : index - 1
+}
+
 /**
  * ArrowDown and ArrowUp step a list's selection down and up, from -1 (its Create
  * row) to the last of `count` results; the key is taken. False for any other key.

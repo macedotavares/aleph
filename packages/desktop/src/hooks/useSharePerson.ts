@@ -20,6 +20,8 @@ export interface SharePerson {
   type: (value: string) => void
   /** The people the words could mean: whoever the handle names, then people shared with before. */
   offers: NetworkPerson[]
+  /** Whom Enter adds with no look-up, where the words already say. */
+  meant: NetworkPerson | undefined
   /** Why the words name nobody to add; null once they do, or once they change. */
   problem: string | null
   /** Enter: adds the person the words mean, looked up first where that isn't known yet. */
@@ -68,6 +70,8 @@ export function useSharePerson(node: SharedNodeDetails | null): SharePerson {
   const known = offersFor(typed, new Set([...inIt, ...named]))
   const offers = found === null ? known : [found, ...known.filter(({ person }) => person !== found.person)].slice(0, OFFERS)
 
+  const meant = found ?? meantBy(typed, known)
+
   /** Whoever `value` names at the instance, or why nobody to add. */
   const lookUp = async (value: string): Promise<NetworkPerson | string> => {
     const answer = await shareIpc.network({ do: 'find', typed: value }).catch(() => ({ ok: false, reason: 'failed' }) as const)
@@ -112,10 +116,10 @@ export function useSharePerson(node: SharedNodeDetails | null): SharePerson {
       }, LOOKS_AFTER_MS)
     },
     offers,
+    meant,
     problem,
     enter: () => {
       if (bare(typed) === '') return
-      const meant = found ?? meantBy(typed, known)
       if (meant !== undefined) pick(meant)
       else
         ask(typed, (answer) => {

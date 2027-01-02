@@ -61,7 +61,7 @@ test('what Ana gives Bea holds in Bea’s window: she reads, selects and copies,
     await expect(member(a, ANA)).toContainText('Owner')
     const field = dialogOf(a).getByLabel('Share with', { exact: true })
     await field.fill('@bea')
-    await expect(dialogOf(a).locator('.share-offer')).toContainText(BEA)
+    await expect(a.locator('.share-offer')).toContainText(BEA)
     await field.press('Enter')
     await expect(member(a, BEA)).toContainText('Not shared yet')
     await buttonOf(a, 'Share').click()

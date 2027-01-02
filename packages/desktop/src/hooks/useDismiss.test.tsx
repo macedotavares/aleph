@@ -74,6 +74,17 @@ describe('useDismiss', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1)
   })
 
+  it('stays open at a press on the element it was told is its own too', () => {
+    const onDismiss = vi.fn()
+    const within = document.body.appendChild(document.createElement('div'))
+    render(<Popover label="a" onDismiss={onDismiss} options={{ within }} />)
+    press(within)
+    expect(onDismiss).not.toHaveBeenCalled()
+    press(document.body)
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+    within.remove()
+  })
+
   it('hears a press on something that stops it from propagating', () => {
     const onDismiss = vi.fn()
     render(

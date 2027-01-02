@@ -115,7 +115,7 @@ async function unlock(page: Page): Promise<void> {
 async function shareWithBea(a: Page): Promise<void> {
   const field = dialogOf(a).getByLabel('Share with', { exact: true })
   await field.fill('@bea')
-  await expect(dialogOf(a).locator('.share-offer')).toContainText(BEA)
+  await expect(a.locator('.share-offer')).toContainText(BEA)
   await field.press('Enter')
   await buttonOf(a, 'Share').click()
   await expect(a.getByText(`Shared with ${BEA}`)).toBeVisible({ timeout: 15_000 })
@@ -262,7 +262,7 @@ test.describe('sharing with a person', () => {
       // Typed, Bea shows under the field; Enter puts her in the list; and nothing leaves before the one Share.
       await expect(buttonOf(a, 'Done')).toBeEnabled()
       await field.fill('@bea')
-      const offer = dialogOf(a).locator('.share-offer')
+      const offer = a.locator('.share-offer')
       await expect(offer).toContainText(BEA)
       await expect(offer).toContainText('First time sharing with them')
       await expect(buttonOf(a, 'Share')).toBeDisabled()
@@ -382,7 +382,7 @@ test.describe('sharing with a person', () => {
       await firstShare(a, tripRow(a), 'Trip plan', ANA, 'ana')
       const field = dialogOf(a).getByLabel('Share with', { exact: true })
       await field.fill('@bea')
-      await expect(dialogOf(a).locator('.share-offer')).toContainText(BEA)
+      await expect(a.locator('.share-offer')).toContainText(BEA)
       await field.press('Enter')
       await buttonOf(a, 'Share').click()
       await expect(a.getByText(`Shared with ${BEA}`)).toBeVisible({ timeout: 15_000 })

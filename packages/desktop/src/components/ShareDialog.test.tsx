@@ -383,7 +383,8 @@ describe('naming someone in Share…', () => {
   }
   /** Long enough for the typing to have rested, and the handle to have been looked up. */
   const rest = () => wait(LOOKS_AFTER_MS + 50)
-  const offered = () => screen.queryByRole('list', { name: 'People you share with' })
+  /** The list under the field, which jsdom never shows: it stays unseen until it is placed. */
+  const offered = () => screen.queryByLabelText('People you share with')
   const asked = (fake: ReturnType<typeof fakeSharing>) => fake.calls.map(([, action]) => (action as NetworkAction).do)
   const CAI: NetworkPerson = { ...BEA, person: 'ca'.repeat(32), name: 'Cai Rocha', handle: 'cai', known: true }
 
@@ -582,11 +583,92 @@ describe('naming someone in Share…', () => {
     await rest()
     expect(screen.queryByText(/Nobody has that handle/)).toBeNull()
     write('rocha')
-    fireEvent.click(screen.getByRole('button', { name: /Cai Rocha/ }))
+    fireEvent.mouseDown(screen.getByText('Cai Rocha'))
     expect(lines().at(-1)).toBe('CCai Rocha · Not shared yet@cai@aleph.exampleCan edit')
     // Someone in the list already isn't offered again.
     write('rocha')
     expect(offered()).toBeNull()
+  })
+
+  const DEE: NetworkPerson = { ...CAI, person: 'de'.repeat(32), name: 'Dee Rocha', handle: 'dee' }
+  /** The name on the highlighted row of the list, where one is. */
+  const highlighted = () => offered()?.querySelector('.picker-item.is-active .person-name')?.textContent
+  const key = (pressed: string) => {
+    fireEvent.keyDown(field(), { key: pressed })
+  }
+
+  it('highlights nobody where the words could mean two, and the arrows choose whom Enter adds', async () => {
+    const fake = fakeSharing()
+    fake.people = [CAI, DEE]
+    await show(shareTrip)
+    write('rocha')
+    expect(highlighted()).toBeUndefined()
+    // As before the list: Enter looks the words up, and they are nobody's handle.
+    await enter()
+    expect(screen.getByText('Nobody has that handle. Check how it’s spelled.')).toBeTruthy()
+    expect(asked(fake)).toEqual(['find'])
+    write('roch')
+    key('ArrowUp')
+    expect(highlighted()).toBe('Dee Rocha')
+    key('ArrowDown')
+    expect(highlighted()).toBe('Cai Rocha')
+    key('ArrowDown')
+    expect(highlighted()).toBe('Dee Rocha')
+    await enter()
+    expect(lines().at(-1)).toBe('DDee Rocha · Not shared yet@dee@aleph.exampleCan edit')
+    expect(asked(fake)).toEqual(['find'])
+  })
+
+  it('highlights whom the words already mean, whom Enter adds', async () => {
+    const fake = fakeSharing()
+    fake.people = [CAI, DEE]
+    await show(shareTrip)
+    // A name only one of them has.
+    write('dee')
+    expect(highlighted()).toBe('Dee Rocha')
+    await enter()
+    expect(lines().at(-1)).toBe('DDee Rocha · Not shared yet@dee@aleph.exampleCan edit')
+    expect(fake.calls).toEqual([])
+  })
+
+  it('closes the list at Escape and leaves the window, which the next Escape closes', async () => {
+    const fake = fakeSharing()
+    fake.people = [CAI]
+    await show(shareTrip)
+    write('cai')
+    const escape = () => fireEvent.keyDown(document.body, { key: 'Escape' })
+    escape()
+    expect(offered()).toBeNull()
+    expect(dialog()).not.toBeNull()
+    expect(field().value).toBe('cai')
+    // ↓ opens it again, and so does a click on the field.
+    key('ArrowDown')
+    expect(highlighted()).toBe('Cai Rocha')
+    escape()
+    fireEvent.click(field())
+    expect(offered()).not.toBeNull()
+    escape()
+    // Enter with the list closed adds whom the words mean, as it always has.
+    await enter()
+    expect(lines()).toHaveLength(2)
+    escape()
+    await wait(20)
+    expect(dialog()).toBeNull()
+  })
+
+  it('closes the list at Tab and at a press outside it, not at a press on the field', async () => {
+    const fake = fakeSharing()
+    fake.people = [CAI]
+    await show(shareTrip)
+    write('cai')
+    fireEvent.mouseDown(field())
+    expect(offered()).not.toBeNull()
+    fireEvent.mouseDown(screen.getByText('Share Trip plan'))
+    expect(offered()).toBeNull()
+    write('ca')
+    key('Tab')
+    expect(offered()).toBeNull()
+    expect(dialog()).not.toBeNull()
   })
 
   it('says when someone is in the node or in the list already', async () => {

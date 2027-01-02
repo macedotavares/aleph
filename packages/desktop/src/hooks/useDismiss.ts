@@ -10,6 +10,8 @@ export interface DismissOptions {
    * again, so every trigger toggles without a toggle of its own.
    */
   trigger?: Trigger
+  /** An element beside the popover that a press leaves it open on: the field its list opens under. */
+  within?: Element | null
   /** What Escape does; closing as a press outside does, by default. */
   onEscape?: () => void
   /**
@@ -40,7 +42,7 @@ let openCount = 0
 export function useDismiss(
   ref: RefObject<HTMLElement | null>,
   onDismiss: () => void,
-  { trigger, onEscape, closeOnScroll = false }: DismissOptions = {},
+  { trigger, within, onEscape, closeOnScroll = false }: DismissOptions = {},
 ): void {
   const dismissRef = useRef(onDismiss)
   dismissRef.current = onDismiss
@@ -48,6 +50,8 @@ export function useDismiss(
   escapeRef.current = onEscape
   const triggerRef = useRef(trigger)
   triggerRef.current = trigger
+  const withinRef = useRef(within)
+  withinRef.current = within
 
   useEffect(() => {
     const dismiss = () => { dismissRef.current() }
@@ -67,7 +71,7 @@ export function useDismiss(
 
   useEffect(() => {
     const inside = (target: EventTarget | null) =>
-      target instanceof Node && ref.current?.contains(target) === true
+      target instanceof Node && (ref.current?.contains(target) === true || withinRef.current?.contains(target) === true)
 
     function onMouseDown(e: MouseEvent) {
       if (inside(e.target)) return

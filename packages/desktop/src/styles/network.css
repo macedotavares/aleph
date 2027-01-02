@@ -172,12 +172,25 @@
   margin-top: var(--space-5);
 }
 
-.share-offers {
-  margin: var(--space-2) 0 0;
-  padding: var(--space-1);
-  border-radius: var(--radius-md);
-  background: var(--surface-sunken);
-  list-style: none;
+/*
+ * The people it offers are rows of the picker's list under the field. A person's words wrap, since the full handle
+ * always shows (rule 25), and their name takes the highlighted row's ink as any picker row's words do.
+ */
+.share-offers .picker-item-content {
+  white-space: normal;
+}
+
+.share-offers .person-words {
+  color: inherit;
+}
+
+/*
+ * The highlighted row takes the menus' wash of ink. The picker's own opaque ground stands 0.017 OKLab from its glass
+ * here in the dark, over the dialog's words, which can't be seen; a wash stands the same step from whatever the glass
+ * shows.
+ */
+.share-offers .picker-item.is-active {
+  background: var(--menu-hover);
 }
 
 .share-offer {
@@ -185,20 +198,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  width: 100%;
-  padding: var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  font: inherit;
-  text-align: start;
 }
 
-.share-offer:hover {
-  background: var(--menu-hover);
-}
-
-.share-offers,
 .share-person--picked {
   animation: aleph-fade-in var(--motion-quick) var(--ease-out);
 }
