@@ -184,38 +184,45 @@
   overflow-clip-margin: 32px;
 }
 
-/* Another member's selection: a tint of their colour behind the text. */
-::highlight(shared-purple) {
+/* Another member's selection: a tint of their colour behind the text. A
+   selection lies only in an editor bound to its node's copy, which carries
+   `data-shared` (`useSharedText`), so each rule names that editor, and the
+   text inside it takes the tint from it (highlights inherit). A rule with
+   nothing before `::highlight` applies to every element, so each style pass
+   worked out the eleven colours for every element it restyled. That nearly
+   doubled each pass's work on every page, and an Enter on a page of 100,000
+   rows answered about 90 ms later (measured 2027-01-02). */
+[data-shared]::highlight(shared-purple) {
   background-color: color-mix(in oklab, var(--tag-purple) var(--pill-fill), transparent);
 }
-::highlight(shared-cyan) {
+[data-shared]::highlight(shared-cyan) {
   background-color: color-mix(in oklab, var(--tag-cyan) var(--pill-fill), transparent);
 }
-::highlight(shared-teal) {
+[data-shared]::highlight(shared-teal) {
   background-color: color-mix(in oklab, var(--tag-teal) var(--pill-fill), transparent);
 }
-::highlight(shared-magenta) {
+[data-shared]::highlight(shared-magenta) {
   background-color: color-mix(in oklab, var(--tag-magenta) var(--pill-fill), transparent);
 }
-::highlight(shared-red) {
+[data-shared]::highlight(shared-red) {
   background-color: color-mix(in oklab, var(--tag-red) var(--pill-fill), transparent);
 }
-::highlight(shared-maroon) {
+[data-shared]::highlight(shared-maroon) {
   background-color: color-mix(in oklab, var(--tag-maroon) var(--pill-fill), transparent);
 }
-::highlight(shared-green) {
+[data-shared]::highlight(shared-green) {
   background-color: color-mix(in oklab, var(--tag-green) var(--pill-fill), transparent);
 }
-::highlight(shared-blue) {
+[data-shared]::highlight(shared-blue) {
   background-color: color-mix(in oklab, var(--tag-blue) var(--pill-fill), transparent);
 }
-::highlight(shared-pink) {
+[data-shared]::highlight(shared-pink) {
   background-color: color-mix(in oklab, var(--tag-pink) var(--pill-fill), transparent);
 }
-::highlight(shared-yellow) {
+[data-shared]::highlight(shared-yellow) {
   background-color: color-mix(in oklab, var(--tag-yellow) var(--pill-fill), transparent);
 }
-::highlight(shared-aqua) {
+[data-shared]::highlight(shared-aqua) {
   background-color: color-mix(in oklab, var(--tag-aqua) var(--pill-fill), transparent);
 }
 

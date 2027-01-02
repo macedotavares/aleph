@@ -23,7 +23,7 @@ import { listIn, same } from './doc-read.js'
 import { SETTINGS, type BlockRecord, type DocumentReader, type SettingsRow, type SettingsTable } from './reader.js'
 import type { BucketStore, Projection } from './store.js'
 import type { DocumentChanges } from './triggers.js'
-import { KeptLists, type KeptList } from './kept-lists.js'
+import { KEPT_FROM, KeptLists, type KeptList } from './kept-lists.js'
 import type { Shares } from '../db/shared-rows.js'
 import { listOf, movedEntry, setList, stretchOf, withWaiting, type Stretch } from './list-set.js'
 
@@ -278,6 +278,8 @@ export interface TranslatorPart<R> {
 export class Translator<R = BlockRecord> {
   /** The long lists as this translator wrote them last (#1955). */
   private readonly kept = new KeptLists()
+  /** The long lists its writes walked whole, and those they walked by the stretch where they differ from the index. */
+  private readonly walked = { whole: 0, stretch: 0 }
   /** A block's parents. */
   private readonly parents: Statement
   /** Whether the index holds a block. */
@@ -294,6 +296,11 @@ export class Translator<R = BlockRecord> {
   ) {
     this.parents = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck()
     this.held = db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck()
+  }
+
+  /** The long lists this translator's writes walked whole or by their stretch, counted since it began: for tests. */
+  walks(): { whole: number; stretch: number } {
+    return { ...this.walked }
   }
 
   /**
@@ -436,24 +443,44 @@ export class Translator<R = BlockRecord> {
       const had = kept?.entries ?? (list.toArray() as unknown as DocumentEntry[])
       // The index's own list, as its copy holds it: each block once (#1978).
       const basis = target === index && read.basis(parent, index) ? index : null
-      const stretch = stretchFor(kept, had, target, basis)
+      const stretch = this.stretchFor(kept, had, target, basis)
       const want = new Set(stretch.target.map((e) => e.b))
       for (const e of stretch.had) if (!want.has(e.b)) left.set(e.b, { parent, origin: entryOrigin(e, parent) })
       plans.push({ parent, list, slot, had, stretch, once: want.size === stretch.target.length, basis })
     }
     return plans
   }
+
+  /**
+   * What of a list a write walks (#1978): the stretch where the list and the
+   * index's copy of it (`basis`) differ, which a write under a long list
+   * keeps to the rows it changed, or the whole list. The stretch needs both
+   * to hold each block once. The index's copy does, and so does a list the
+   * translator kept. A list read out of its bucket, as the first write after
+   * a seed, an open or an import reads it, is checked, since a merge can
+   * leave a block in it twice: one set over its blocks, where the walk of the
+   * whole list builds a set and a map over it and finds every entry's place.
+   * On a page of 100,000 rows the first Enter after an open held the main
+   * process about 0.3 s, and the whole walk was 60 to 80 ms of it (measured
+   * 2027-01-02). What remains is the bucket's load, the list's read and
+   * Loro's first insert into it.
+   */
+  private stretchFor(kept: KeptList | null, had: readonly DocumentEntry[], target: readonly DocumentEntry[], basis: readonly DocumentEntry[] | null): Stretch {
+    const byStretch = basis !== null && (kept !== null || eachOnce(had))
+    if (had.length >= KEPT_FROM) this.walked[byStretch ? 'stretch' : 'whole']++
+    if (basis === null || !byStretch) return { start: 0, had, target, after: 0 }
+    return stretchOf(had, basis, kept?.basis?.length === had.length ? kept.basis : null)
+  }
 }
 
-/**
- * What of a list a write walks (#1978). A list the translator kept holds each
- * block once, and so does the index's copy of a list (`basis`): between the
- * two, the stretch where they differ, which a write under a long list keeps
- * to the rows it changed. Any other list is walked whole.
- */
-function stretchFor(kept: KeptList | null, had: readonly DocumentEntry[], target: readonly DocumentEntry[], basis: readonly DocumentEntry[] | null): Stretch {
-  if (kept === null || basis === null) return { start: 0, had, target, after: 0 }
-  return stretchOf(had, basis, kept.basis?.length === had.length ? kept.basis : null)
+/** Whether a list holds each block once. */
+function eachOnce(entries: readonly DocumentEntry[]): boolean {
+  const seen = new Set<string>()
+  for (const e of entries) {
+    if (seen.has(e.b)) return false
+    seen.add(e.b)
+  }
+  return true
 }
 
 /**

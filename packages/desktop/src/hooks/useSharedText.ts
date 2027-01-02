@@ -241,7 +241,8 @@ class EditorBinding implements SharedBinder {
     byElement.set(this.el, this)
     hearSelection()
     this.el.addEventListener('focusout', this.onFocusOut)
-    // A mark a test can wait on: the editor's text is the copy's from here on.
+    // The editor's text is the copy's from here on: a mark a test can wait on, and the one the other members'
+    // selection tints are drawn in (`styles/shared.css`), so a tint shows only in an editor that holds the copy's text.
     this.el.dataset['shared'] = 'bound'
   }
 
