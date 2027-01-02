@@ -2,9 +2,9 @@
 // entry is there only when the channel has identity, the set-up shows the
 // sheet and checks three of its words, no file in the workspace's folder and
 // no log line holds the words, a second computer is approved by the five
-// words it shows (one request found among fifty planted ones) and removed
-// again, a computer that holds the key says so and is used again or forgets
-// the key after its removal, a third brings the identity back from the sheet,
+// words it shows (one request found among fifty planted ones), holds the key
+// from then on and is removed again, and is then used again or forgets the
+// key, a third brings the identity back from the sheet,
 // a sheet of another identity asks before it replaces anything, the
 // passphrase store locks the key across a relaunch, the marks beside text
 // on the page sit within 0.75px of it in both themes, and a computer whose keys
@@ -18,7 +18,7 @@
 
 import { expect, test } from '@playwright/test'
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { Locator, Page } from 'playwright'
 import { randomWords } from '@aleph/identity'
@@ -112,27 +112,36 @@ async function secondComputer(ws: Workspace): Promise<Peer> {
 const UNREADABLE_NOTE =
   'Aleph can’t read the keys on this computer. If the system’s key store was locked or refused Aleph, try again. If it still can’t, your recovery sheet brings them back.'
 const REMOVED_WITH_KEY =
-  'Another computer that holds your key removed this one, so what this computer signs no longer counts. Your key is still here. If you removed it yourself, you can forget your key here. If you didn’t, someone else has your key, and Aleph can’t take it back from them.'
+  'Another of your computers removed this one, so what this computer signs no longer counts. Your key is still here. If you removed it yourself, you can forget your key here. If you didn’t, someone else has your key, and Aleph can’t take it back from them.'
 const removeHolderBody = (name: string): string =>
-  `${name} holds your key. Once removed, what it signs with its own key is refused, but Aleph can’t take your key back from it. If you still have that computer, open Aleph on it and choose Forget my key here. If someone else has it and can get into it, they can still act as you.`
+  `${name} holds your key, as each of your computers does. Once removed, what it signs with its own key is refused, but Aleph can’t take your key back from it. If you still have that computer, open Aleph on it and choose Forget my key here. If someone else has it and can get into it, they can still act as you.`
 
 /** The row of the first computer's list that is not its own. */
 const otherRow = (ws: Workspace): Locator => devicesOf(ws.page).filter({ hasNotText: 'This computer' })
 
 /**
- * The second computer is approved by its five words and then keeps the key
- * too, typed from the sheet: both hold it, and the first computer's row for
- * the second says so. The first eight hex digits of the second's device key,
- * as its row shows them.
+ * Waits until the first computer knows that both computers hold the key: each
+ * has written its holder statement in the folder, and the first has read the
+ * second's, which ends its "on this computer alone" note. Remove's dialog says
+ * what it can't do only from then on.
  */
-async function bothHold(ws: Workspace, peer: Peer, words: readonly string[]): Promise<string> {
+async function bothHeld(ws: Workspace): Promise<void> {
+  await expect.poll(() => holderFiles(ws), { timeout: WITHIN_A_TICK }).toBe(2)
+  await expect(ws.page.getByText(/Your key is on this computer alone/)).toHaveCount(0, { timeout: WITHIN_A_TICK })
+}
+
+/** How many holder statements the workspace folder's identity holds. */
+const holderFiles = (ws: Workspace): number => filesUnder(join(ws.dir, '.aleph', 'identity')).filter(({ file }) => basename(dirname(file)) === 'holders').length
+
+/**
+ * The second computer is approved by its five words, which hands it the key.
+ * The first eight hex digits of its device key, as the first computer's row
+ * for it shows them.
+ */
+async function bothHold(ws: Workspace, peer: Peer): Promise<string> {
   await approveByWords(ws.page, await asks(ws, peer))
   await expect(devicesOf(peer.page)).toHaveCount(2, { timeout: WITHIN_A_TICK })
-  await peer.page.getByRole('button', { name: 'Keep my key here too', exact: true }).click()
-  await dialogOf(peer.page).locator('textarea').fill(words.join(' '))
-  await dialogOf(peer.page).getByRole('button', { name: 'Keep my key here', exact: true }).click()
-  await expect(dialogOf(peer.page)).toHaveCount(0)
-  await expect(otherRow(ws)).toContainText('Holds your key', { timeout: WITHIN_A_TICK })
+  await bothHeld(ws)
   return present(/Key ([0-9a-f]{8})/.exec(await otherRow(ws).innerText())?.[1])
 }
 
@@ -309,13 +318,13 @@ test.describe('settings identity', () => {
       await expect(asking.getByRole('button', { name: 'Start a new identity', exact: true })).toBeVisible()
       const shown = await asks(ws, peer)
       await expect(
-        asking.getByText('Waiting for approval. On a computer that holds your key, open Settings › Identity, choose Approve a computer, and type these words.'),
+        asking.getByText('Waiting for approval. On another of your computers, open Settings › Identity, choose Approve a computer, and type these words.'),
       ).toBeVisible()
       await expect(asking.getByRole('button', { name: 'Cancel request', exact: true })).toBeVisible()
 
       // While it waits, Network on the asking computer says why nothing shared with its person shows there.
       const waitingLine = asking.getByText(
-        'This computer is waiting for approval. Nodes people share with you show here once you approve it in Settings › Identity on a computer that holds your key.',
+        'This computer is waiting for approval. Nodes people share with you show here once you approve it in Settings › Identity on another of your computers.',
       )
       await asking.keyboard.press('Escape')
       await expect(asking.locator('.settings-pane')).toHaveCount(0)
@@ -347,14 +356,15 @@ test.describe('settings identity', () => {
       await expect(waitingLine).toHaveCount(0, { timeout: WITHIN_A_TICK })
       await openIdentity(asking)
 
-      // Both list two devices, and the one that asked holds no key.
+      // Both list two devices, and the one that asked holds the key: it approves and removes as the first does.
       await expect(devicesOf(ws.page)).toHaveCount(2)
       await expect(ws.page.getByRole('button', { name: /^Remove / })).toHaveCount(1)
       await expect(devicesOf(asking)).toHaveCount(2, { timeout: WITHIN_A_TICK })
       await expect(keyOf(asking)).toHaveText(await keyOf(ws.page).innerText())
-      await expect(asking.getByRole('button', { name: 'Keep my key here too', exact: true })).toBeVisible()
-      await expect(asking.getByRole('button', { name: /^Remove / })).toHaveCount(0)
-      await expect(asking.getByRole('button', { name: /^Approve/ })).toHaveCount(0)
+      await expect(asking.getByRole('button', { name: 'Approve a computer…', exact: true })).toBeVisible()
+      await expect(asking.getByRole('button', { name: 'Show the sheet', exact: true })).toBeVisible()
+      await expect(asking.getByRole('button', { name: /^Remove / })).toHaveCount(1)
+      await expect(asking.getByRole('button', { name: 'Keep my key here too', exact: true })).toHaveCount(0)
     } finally {
       await peer?.close()
       await ws.close()
@@ -369,23 +379,15 @@ test.describe('settings identity', () => {
       await setUp(ws.page)
       peer = await secondComputer(ws)
       const asking = peer.page
-      await approveByWords(ws.page, await asks(ws, peer))
-      await expect(devicesOf(asking)).toHaveCount(2, { timeout: WITHIN_A_TICK })
+      await bothHold(ws, peer)
 
-      await ws.page.getByRole('button', { name: /^Remove / }).click()
-      await expect(dialogOf(ws.page).locator('.confirm-title')).toHaveText(/^Remove .+\?$/)
-      await expect(dialogOf(ws.page).locator('.confirm-body')).toHaveText(
-        'It can no longer publish or share as you, and what it signs is refused. To bring it back later, approve it again.',
-      )
-      await dialogOf(ws.page).getByRole('button', { name: 'Remove', exact: true }).click()
-      await expect(devicesOf(ws.page)).toHaveCount(1)
+      const { name, body } = await removeOther(ws)
+      expect(body).toBe(removeHolderBody(name))
 
-      await expect(
-        asking.getByText(
-          'This computer was removed from your devices. It can no longer publish or share as you. To bring it back, ask again and approve it from a computer that holds your key.',
-        ),
-      ).toBeVisible({ timeout: WITHIN_A_TICK })
-      await expect(asking.getByRole('button', { name: 'Ask again', exact: true })).toBeVisible()
+      await expect(asking.getByText(REMOVED_WITH_KEY)).toBeVisible({ timeout: WITHIN_A_TICK })
+      await expect(asking.getByRole('button', { name: 'Forget my key here…', exact: true })).toBeVisible()
+      await expect(asking.getByRole('button', { name: 'Use this computer again', exact: true })).toBeVisible()
+      await expect(asking.getByRole('button', { name: 'Ask again', exact: true })).toHaveCount(0)
     } finally {
       await peer?.close()
       await ws.close()
@@ -667,11 +669,9 @@ test.describe('settings identity', () => {
     let peer: Peer | undefined
     try {
       await openIdentity(ws.page)
-      const words = await setUp(ws.page)
+      await setUp(ws.page)
       peer = await secondComputer(ws)
-      await bothHold(ws, peer, words)
-      await expect(otherRow(ws)).toContainText('Holds your key')
-      await expect(devicesOf(ws.page).filter({ hasText: 'This computer' })).toContainText('Holds your key')
+      await bothHold(ws, peer)
 
       const { name, body } = await removeOther(ws)
       expect(body).toBe(removeHolderBody(name))
@@ -687,7 +687,7 @@ test.describe('settings identity', () => {
       await removed.getByRole('button', { name: 'Forget my key here…', exact: true }).click()
       await expect(dialogOf(removed).locator('.confirm-title')).toHaveText('Forget your key on this computer?')
       await expect(dialogOf(removed).locator('.confirm-body')).toHaveText(
-        'Aleph deletes its copy of your key from this computer. Your recovery sheet and the other computers that hold your key keep theirs. To use this computer again afterwards, ask for approval from one of them, or type your recovery sheet.',
+        'Aleph deletes its copy of your key from this computer. Your recovery sheet and your other computers keep theirs. To use this computer again afterwards, ask for approval from one of them, or type your recovery sheet.',
       )
       await dialogOf(removed).getByRole('button', { name: 'Forget key', exact: true }).click()
       await expect(dialogOf(removed)).toHaveCount(0)
@@ -707,9 +707,9 @@ test.describe('settings identity', () => {
     let peer: Peer | undefined
     try {
       await openIdentity(ws.page)
-      const words = await setUp(ws.page)
+      await setUp(ws.page)
       peer = await secondComputer(ws)
-      const oldKey = await bothHold(ws, peer, words)
+      const oldKey = await bothHold(ws, peer)
       await removeOther(ws)
       const again = peer.page
       await expect(again.getByRole('button', { name: 'Use this computer again', exact: true })).toBeVisible({ timeout: WITHIN_A_TICK })
@@ -795,9 +795,9 @@ test.describe('settings identity', () => {
     try {
       const { page } = ws
       await openIdentity(page)
-      const words = await setUp(page)
+      await setUp(page)
       peer = await secondComputer(ws)
-      await bothHold(ws, peer, words)
+      await bothHold(ws, peer)
 
       // "Approve a computer…" stands under the devices on its own: its label's ink on the centre of its button.
       const approve = page.getByRole('button', { name: 'Approve a computer…', exact: true })
