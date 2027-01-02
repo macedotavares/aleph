@@ -77,6 +77,8 @@ export interface PublishedView {
   /** How many nodes are still public although their mark is gone (D14). */
   left: number
   progress: PublishProgress | null
+  /** The instances this person looks after, by their domains (docs/plans/operator.md). */
+  operates: string[]
 }
 
 /** What an instance answered when the set-up looked at it: `held` is the handle this person already has there. */

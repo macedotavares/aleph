@@ -14,6 +14,8 @@ import {
   addressOf,
   type ChangeSet,
   type InstanceLook,
+  type OperatorAnswer,
+  type OperatorOrder,
   type PublicKeyHex,
   type PublishAccount,
   type PublishedList,
@@ -37,6 +39,7 @@ import { Accounts } from './accounts.js'
 import { defaultInstance, domainOf } from './config.js'
 import { publishPlan, unpublishPlan } from './dialog.js'
 import { publishedList } from './list.js'
+import { Operated } from './operator.js'
 import { resign, resignPlan, type Resigner } from './resign.js'
 import { send, unpublish, type Call, type Sender } from './send.js'
 import { readRoot, readRoots } from './store.js'
@@ -78,6 +81,7 @@ const no = (reason: PublishFailure, domain?: string): { ok: false; reason: Publi
 
 export class PublishedService {
   private readonly accounts: Accounts
+  private readonly operated: Operated
   private workspace: PublishedWorkspace | null = null
   private queue: Promise<unknown> = Promise.resolve()
   /** The publish, unpublish or signing again that runs, as its way to stop it. */
@@ -94,6 +98,15 @@ export class PublishedService {
 
   constructor(private readonly o: PublishedOptions) {
     this.accounts = new Accounts(o.dir, o.fetch)
+    this.operated = new Operated({
+      dir: o.dir,
+      identity: o.identity,
+      clientFor: (domain) => this.accounts.clientFor(domain),
+      clock: o.clock,
+      changed: () => {
+        this.tell()
+      },
+    })
     // Subscribed before any keeper is, so another workspace's writes retire this one's keeper before it hears them.
     this.unsubscribe = o.onChangeSet(() => {
       this.follow()
@@ -127,6 +140,7 @@ export class PublishedService {
       changed: at?.keeper.changed() ?? [],
       left: at?.keeper.left().length ?? 0,
       progress: this.progress,
+      operates: person === null ? [] : this.operated.of(person),
     }
   }
 
@@ -153,6 +167,23 @@ export class PublishedService {
       if (claimed.ok) this.tell()
       return claimed
     })
+  }
+
+  /** `published:operator-claim`: the person looks after the instance at the typed address from now on. It waits for no publish, which it has nothing to do with. */
+  async claimInstance(typed: string, code: string): Promise<PublishingResult<{ domain: string }>> {
+    const domain = domainOf(typed)
+    if (domain === null) return no('bad-address')
+    const refused = await this.mayShare()
+    const person = this.person()
+    if (refused !== null || person === null) return no(refused ?? NO_IDENTITY, domain)
+    const claimed = await this.operated.claim(domain, code, person)
+    return claimed.ok ? { ok: true, value: { domain } } : claimed
+  }
+
+  /** `published:operator-order`. */
+  async order(domain: string, order: OperatorOrder): Promise<PublishingResult<OperatorAnswer>> {
+    const person = this.person()
+    return person === null ? no(NO_IDENTITY, domain) : this.operated.order(domain, order, person)
   }
 
   /** `published:plan`: a reconcile, then what a publish of `root` would send. */
@@ -476,6 +507,7 @@ export class PublishedService {
       if (person === null || opened.retired.signal.aborted) return
       for (const domain of this.accounts.domains()) await this.accounts.ensure(domain, person)
       this.tell()
+      await this.operated.learn(this.accounts.domains(), person)
     } catch (error) {
       // why: a failed open is read again at the next call; the error's name is logged alone.
       console.error(`[publish] the open failed (${error instanceof Error ? error.name : 'unknown'})`)

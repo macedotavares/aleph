@@ -15,7 +15,7 @@ Showing 50 of 1367, most imported first.
 - `now` (function) packages/shared/src/clock.ts, 143 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 116 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 110 files
-- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 108 files
+- `PublicKeyHex` (type) packages/shared/src/types/identity.ts, 109 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 92 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 60 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 51 files
@@ -212,7 +212,7 @@ Showing 10 of 10, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 2741, most imported first.
+Showing 60 of 2744, most imported first.
 
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 210 files
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 200 files
@@ -277,27 +277,27 @@ Showing 60 of 2741, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 2761, most imported first.
+Showing 60 of 2775, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 162 files
-- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 73 files
-- `Icon` (function) packages/desktop/src/components/Icon.tsx, 62 files
+- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 76 files
+- `Icon` (function) packages/desktop/src/components/Icon.tsx, 63 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 56 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 54 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 45 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 43 files
-- `showToast` (function) packages/desktop/src/lib/toast.ts, 36 files
+- `showToast` (function) packages/desktop/src/lib/toast.ts, 37 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 35 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 29 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 26 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 24 files
-- `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 21 files
+- `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 22 files
+- `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 21 files
+- `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 21 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 21 files
-- `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 20 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 20 files
-- `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 19 files
+- `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 20 files
 - `windowSharedNodes` (function) packages/desktop/src/services/shared-nodes.ts, 19 files
-- `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 18 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 18 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 17 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 17 files
@@ -306,9 +306,9 @@ Showing 60 of 2761, most imported first.
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 16 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 16 files
+- `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 15 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 15 files
 - `Point` (interface) packages/desktop/src/lib/zoom-pan.ts, 14 files
-- `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 14 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 14 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 14 files

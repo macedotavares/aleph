@@ -1,5 +1,5 @@
-// A labelled field of the Share and Join windows, drawn as the identity
-// dialogs' fields are. Enter sends.
+// A labelled field of the Share and Join windows, and of an instance's claim,
+// drawn as the identity dialogs' fields are. Enter sends.
 
 import { TextInput } from './buttons/TextInput.js'
 

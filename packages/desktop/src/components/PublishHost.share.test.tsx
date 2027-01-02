@@ -32,7 +32,16 @@ function stand({ identity = READY_VIEW, accounts = [], held = null, away = false
   const calls: string[] = []
   let view = identity
   let holds = accounts
-  const published = (): PublishedView => ({ on: true, defaultInstance: DOMAIN, accounts: holds, name: 'Ana Lima', changed: [], left: 0, progress: null })
+  const published = (): PublishedView => ({
+    on: true,
+    defaultInstance: DOMAIN,
+    accounts: holds,
+    name: 'Ana Lima',
+    changed: [],
+    left: 0,
+    progress: null,
+    operates: [],
+  })
   const nothing = () => () => undefined
   vi.stubGlobal('aleph', {
     identity: true,

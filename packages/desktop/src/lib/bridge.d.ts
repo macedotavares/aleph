@@ -21,6 +21,8 @@ import type {
   IdentityView,
   InstanceLook,
   PublishAccount,
+  OperatorAnswer,
+  OperatorOrder,
   PublishedList,
   PublishedView,
   PublishingResult,
@@ -212,6 +214,9 @@ declare global {
       publishedState(): Promise<PublishedView>
       publishedLook(address: string): Promise<PublishingResult<InstanceLook>>
       publishedClaim(domain: string, handle: string): Promise<PublishingResult<PublishAccount>>
+      /** Claims the instance at `address` with the code its server printed (docs/plans/operator.md). */
+      publishedOperatorClaim(address: string, code: string): Promise<PublishingResult<{ domain: string }>>
+      publishedOperatorOrder(domain: string, order: OperatorOrder): Promise<PublishingResult<OperatorAnswer>>
       publishedPlan(id: string): Promise<PublishingResult<PublishPlan>>
       publishedSend(id: string): Promise<PublishingResult<{ address: string; sent: number; removed: number }>>
       publishedUnpublishPlan(id: string): Promise<PublishingResult<UnpublishPlan>>

@@ -7,12 +7,16 @@
 import { useEffect, useState } from 'react'
 import { useRelaySetting } from '../../hooks/useRelaySetting.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
+import { CLAIM } from '../../lib/operator-words.js'
+import { Button } from '../buttons/Button.js'
 import { TextInput } from '../buttons/TextInput.js'
+import { ClaimInstanceDialog } from './ClaimInstanceDialog.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 
 export function SharingSection() {
   const { relay, error, save } = useRelaySetting()
   const [draft, setDraft] = useState('')
+  const [claiming, setClaiming] = useState(false)
   useEffect(() => {
     if (relay !== undefined) setDraft(relay ?? '')
   }, [relay])
@@ -58,6 +62,24 @@ export function SharingSection() {
           />
         </SettingsRow>
       </SettingsGroup>
+      <SettingsGroup>
+        <SettingsRow label={SETTINGS.claimInstance.label} setting={SETTINGS.claimInstance.id} description={CLAIM.rowHelp}>
+          <Button
+            onClick={() => {
+              setClaiming(true)
+            }}
+          >
+            {CLAIM.button}
+          </Button>
+        </SettingsRow>
+      </SettingsGroup>
+      {claiming && (
+        <ClaimInstanceDialog
+          onClose={() => {
+            setClaiming(false)
+          }}
+        />
+      )}
     </SettingsPage>
   )
 }

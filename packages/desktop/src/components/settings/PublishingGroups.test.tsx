@@ -18,7 +18,7 @@ afterEach(() => {
 })
 
 async function groups(publishing: boolean, published: number): Promise<void> {
-  const view: PublishedView = { on: true, defaultInstance: 'instance.test', accounts: [], name: 'Ana Lima', changed: [], left: 0, progress: null }
+  const view: PublishedView = { on: true, defaultInstance: 'instance.test', accounts: [], name: 'Ana Lima', changed: [], left: 0, progress: null, operates: [] }
   const entries = Array.from({ length: published }, () => ({
     root: 'af000000-0000-4000-a000-000000000001',
     title: 'Reading list',
