@@ -9,9 +9,13 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { graphNode, graphScene, waitForGraph } from './graph.js'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchOn } from './workspace.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
+
+// The app's clock starts on a day of the fixture's year, so its dates read without one (docs/plans/app-clock.md).
+const NOW = '2026-09-30T10:00:00'
+const launch = launchOn(NOW)
 
 const STAMP = '[2026-09-30 Wed 09:00]'
 const { drawer } = madeAt(STAMP)
@@ -37,7 +41,7 @@ const dashedShown = (page: Page) =>
   expect.poll(async () => (await graphScene(page)).edges.filter(e => e.kind === 'supertag' && !e.hidden).length)
 
 test('tags are hidden as the graph opens, come back with the switch, and stay for the session', async () => {
-  const ws = await launchWith(ORG)
+  const ws = await launch(ORG)
   try {
     const { page } = ws
     await gotoSection(page, 'Graph')
@@ -80,7 +84,7 @@ test('tags are hidden as the graph opens, come back with the switch, and stay fo
 })
 
 test('a relaunch brings back the switches and the panel as you left them, and starts the search empty', async () => {
-  const ws = await launchWith(ORG)
+  const ws = await launch(ORG)
   try {
     let { page } = ws
     await gotoSection(page, 'Graph')
@@ -112,7 +116,7 @@ test('a relaunch brings back the switches and the panel as you left them, and st
 })
 
 test('"Show in graph" on an untagged block turns "Show untagged" on', async () => {
-  const ws = await launchWith(ORG)
+  const ws = await launch(ORG)
   try {
     const { page } = ws
     await gotoSection(page, 'Graph')
@@ -156,7 +160,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 `
 
 test('"Show days" leaves the calendar\'s days out with their edges, and "Show in graph" on a day brings them back', async () => {
-  const ws = await launchWith(WITH_DAY)
+  const ws = await launch(WITH_DAY)
   try {
     const { page } = ws
     await gotoSection(page, 'Graph')
@@ -193,7 +197,7 @@ test('"Show days" leaves the calendar\'s days out with their edges, and "Show in
 })
 
 test('flipping a switch re-arranges the layout, not just what is drawn', async () => {
-  const ws = await launchWith(ORG)
+  const ws = await launch(ORG)
   try {
     const { page } = ws
     await gotoSection(page, 'Graph')

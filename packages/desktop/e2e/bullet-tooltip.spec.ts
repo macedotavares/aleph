@@ -4,7 +4,11 @@
 // block keeps across launches (docs/plans/row-ids-and-times.md).
 
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchOn } from './workspace.js'
+
+// The app's clock starts on a day of the fixture's year, so its dates read without one (docs/plans/app-clock.md).
+const NOW = '2026-10-10T10:00:00'
+const launch = launchOn(NOW)
 
 const MADE = '[2026-10-03 Sat 09:15]'
 const EDITED = '[2026-10-08 Thu 14:03]'
@@ -36,7 +40,7 @@ const ORG = `* Root
 `
 
 test('the bullet names the block\'s making and its last edit after the pointer rests on it', async () => {
-  const ws = await launchWith(ORG)
+  const ws = await launch(ORG)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')

@@ -5,10 +5,14 @@
 
 import { expect, test, type Locator } from '@playwright/test'
 import { graphNode, waitForSettled } from './graph.js'
-import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { gotoSection, launchOn, type Workspace, workspaceText } from './workspace.js'
 import { propertyTexts } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
 import { drawer } from '../test-support/org-headings.js'
+
+// The app's clock starts on a day of the fixture's year, so its dates read without one (docs/plans/app-clock.md).
+const NOW = '2026-09-20T10:00:00'
+const launch = launchOn(NOW)
 
 const MEETING = 'dv000000-0000-4000-a000-000000000001'
 const WHEN = 'dv000000-0000-4000-a000-000000000002'
@@ -49,7 +53,7 @@ async function pressRightOf(widget: Locator) {
 }
 
 test('a Date value is its day: a pill, and its diamond opens it', async () => {
-  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
+  const ws = await launch(source(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
     const value = await openMeeting(ws)
@@ -77,7 +81,7 @@ test('a Date value is its day: a pill, and its diamond opens it', async () => {
 })
 
 test('a press beside a date places the caret; two Backspaces take the value; typing does nothing; Enter opens the picker', async () => {
-  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
+  const ws = await launch(source(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
     await expect.poll(() => propertyTexts(readOrg(ws), 'when')).toContain('<2026-09-24 Thu>')
@@ -129,7 +133,7 @@ test('a press beside a date places the caret; two Backspaces take the value; typ
 })
 
 test("Tab and Shift+Tab on a Date value's pill ring; ← from its left goes to the field's name", async () => {
-  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
+  const ws = await launch(source(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
     const value = await openMeeting(ws)
@@ -155,7 +159,7 @@ test("Tab and Shift+Tab on a Date value's pill ring; ← from its left goes to t
 })
 
 test('a day click holds the picker, the caret in its time field; a start, an end and their times make one stamp', async () => {
-  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
+  const ws = await launch(source(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
     const value = await openMeeting(ws)
@@ -215,7 +219,7 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** when
 ${drawer(WHEN, definition)}`
 
 test('an empty Date field says "Pick a date" from the start, and one click opens the picker', async () => {
-  const ws = await launchWith(tagged(':TYPE: date\n:MULTI: false\n'))
+  const ws = await launch(tagged(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
@@ -234,7 +238,7 @@ test('an empty Date field says "Pick a date" from the start, and one click opens
 })
 
 test('the time field beside the day is there from the start, masked as it is typed', async () => {
-  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
+  const ws = await launch(source(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
     const value = await openMeeting(ws)
@@ -271,7 +275,7 @@ test('the time field beside the day is there from the start, masked as it is typ
 })
 
 test('a key typed on an empty Date field goes to the picker, which opens with the value', async () => {
-  const ws = await launchWith(tagged(':TYPE: date\n:MULTI: false\n'))
+  const ws = await launch(tagged(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
@@ -296,7 +300,7 @@ test('a key typed on an empty Date field goes to the picker, which opens with th
 // the day, and no node reads `<2026-06-22 Mon>` (filed 2026-10-15, in chat,
 // with screenshots: the graph's node and tooltip read the stamp).
 test("a Date value's block draws no node: its row's line reaches the day", async () => {
-  const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
+  const ws = await launch(source(':TYPE: date\n:MULTI: false\n'))
   try {
     const { page } = ws
     await gotoSection(page, 'Graph')
@@ -329,7 +333,7 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** when
 ${drawer(WHEN, ':TYPE: date\n:MULTI: false\n')}`
 
 test('a date of another year names its year, but a crumb under its year', async () => {
-  const ws = await launchWith(LAST_DECADE)
+  const ws = await launch(LAST_DECADE)
   const { page } = ws
   try {
     const value = await openMeeting(ws)
