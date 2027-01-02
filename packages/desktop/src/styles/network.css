@@ -103,15 +103,15 @@
 }
 
 .network-who-name {
-  flex: 0 1000 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+/* Whole while the name has room to give, and cut only where it leaves the name none. */
 .network-who-rest {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: none;
+  max-width: calc(100% - 2.5em);
   overflow: hidden;
   text-overflow: ellipsis;
 }
