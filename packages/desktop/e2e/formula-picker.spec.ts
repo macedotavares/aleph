@@ -288,11 +288,13 @@ test('a pick made in the middle of a word replaces the whole word, never keeping
     await page.keyboard.type('SUM')
     await expect(option(page, 'SUM')).toBeVisible()
     await page.keyboard.press('ArrowLeft')
-    // The list is now SU's: SUBSTITUTE comes first, and SUM one step down (#1995).
-    await expect(option(page, 'SUBSTITUTE')).toHaveAttribute('aria-selected', 'true')
+    // The list is now SU's, SUM first since the caret stands in it (#1998), and SUBSTITUTE one step down (#1995).
+    await expect(option(page, 'SUM')).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('ArrowDown')
+    await expect(option(page, 'SUBSTITUTE')).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('Enter')
-    await expect.poll(() => focusedText(page)).toBe('=SUM(')
+    // The whole word goes: no M is kept after the pick.
+    await expect.poll(() => focusedText(page)).toBe('=SUBSTITUTE(')
   })
 })
 
