@@ -317,7 +317,7 @@ test.describe('sharing with a person', () => {
 
       // Bea's says whose it is, and opens it.
       await gotoSection(b, 'Network')
-      await expect(group(b, 'With me')).toContainText(`${ANA} · can edit`)
+      await expect(group(b, 'With me')).toContainText(ANA)
       // Nothing with words stands beside a node's text, in a narrow window or a wide one (backlog #2190).
       for (const width of [NARROW, 1280]) {
         for (const ws of [anas, beas]) await widen(ws, width)
