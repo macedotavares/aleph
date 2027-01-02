@@ -76,13 +76,14 @@ import type {
 import { sharedRoomOf, type SharedRoom } from '../db/shared-rows.js'
 import type { Ctx, WriteLinePort, WriteSteps } from '../services/context.js'
 import { asSharing } from '../services/shared-guard.js'
+import { runSteps } from '../services/write-line.js'
 import { controlOf } from './envelope.js'
 import { endedSince } from './kept-copy-id.js'
 import { INVITATION_MS } from './node-duties.js'
 import { isEnded } from './manifest.js'
 import { makeNodeDir, nodeDir, readJoins, writeJoins, writeNodeState, type HeardControl, type KeptJoin, type NodeState } from './node-store.js'
 import type { LiveNode } from './node.js'
-import { nextTask, recordWritten } from './projection.js'
+import { labelInner, nextTask, recordWritten } from './projection.js'
 import { FIRST_WAIT_MS, LONGEST_WAIT_MS, NOTHING_HEARD, type RelayClient, type RelayEvent, type Wait } from './relay-client.js'
 import { holdsBlock, isSharedNode, isStub, makeRows, makeRowsSteps, settleRows } from './rows.js'
 import { putTrashBack } from './trash-waiting.js'
@@ -446,6 +447,7 @@ async function makeInSlices(node: LiveNode, ctx: Ctx, line: WriteLinePort, wrap:
   const write: WriteSteps<Map<string, string>> = { kind: 'join', total: document.size(), steps: steps() }
   function* steps(): Generator<number, Map<string, string>, void> {
     const made = yield* makeRowsSteps(ctx, document, state.node, roomOf(state, host.actor.person, node.stay()))
+    yield* labelInner(ctx, document, made)
     // The count the line ends on is the rows made: the document may hold records of rows no list places.
     write.total = made.size
     return made
@@ -532,7 +534,14 @@ export async function landJoin(node: LiveNode, ctx: Ctx, asNoWindow: <T>(fn: () 
   let landed: Landed = 'held'
   if (makesRows(ctx.db, state.node, again)) {
     const awaited = sharedRoomOf(ctx.db, state.node) !== null
-    const make = (): Map<string, string> => wrap(() => makeRows(ctx, document, state.node, roomOf(state, host.actor.person, node.stay())))
+    const make = (): Map<string, string> =>
+      wrap(() =>
+        ctx.db.transaction(() => {
+          const made = makeRows(ctx, document, state.node, roomOf(state, host.actor.person, node.stay()))
+          runSteps(labelInner(ctx, document, made))
+          return made
+        })(),
+      )
     const made = line === undefined ? make() : document.size() < host.bigFrom ? await line.turn(make) : await makeInSlices(node, ctx, line, wrap)
     if (made === null) return false
     await recordMade(node, made)
@@ -565,7 +574,12 @@ async function trashBack(node: string, ctx: Ctx, wrap: <T>(fn: () => T) => T): P
 /** The lists of a node this index holds already brought in line with its document's (`settleRows`); false when they could not be. */
 async function settleHeld(node: LiveNode, ctx: Ctx, wrap: <T>(fn: () => T) => T): Promise<boolean> {
   const { state, document, host } = node
-  const settle = (): Map<string, string> => wrap(() => settleRows(ctx, document, state.node))
+  const settle = (): Map<string, string> =>
+    wrap(() => {
+      const made = settleRows(ctx, document, state.node)
+      runSteps(labelInner(ctx, document, made))
+      return made
+    })
   try {
     const made = ctx.line === undefined ? settle() : await ctx.line.turn(settle)
     if (made.size > 0) recordWritten(document, made, false)
